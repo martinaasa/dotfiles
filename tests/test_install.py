@@ -377,9 +377,15 @@ esac''',
         self.use_clone_source(ROOT / 'bash-it')
         shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
         self.install()
+        commands = [
+            'dotfiles_test_missing_command', 'printf "status=%s\\n" "$?"', 'false', 'true', 'sleep 5.2',
+            # Freeze the clock to exercise exact long durations without waiting.
+            'unset EPOCHREALTIME; EPOCHREALTIME=10000.000000; _dotfiles_bobby_started=$(((10000 - 61) * 1000000))',
+            '_dotfiles_bobby_started=$(((10000 - 3723) * 1000000))',
+            'exit 0',
+        ]
         result = subprocess.run(['script', '-qefc', 'bash --noprofile -i', '/dev/null'],
-                                cwd=self.home, input='dotfiles_test_missing_command\nprintf "status=%s\\n" "$?"\n'
-                                'false\ntrue\nsleep 5.2\nexit 0\n', text=True,
+                                cwd=self.home, input='\n'.join(commands) + '\n', text=True,
                                 env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
                                 capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -388,6 +394,8 @@ esac''',
         self.assertNotIn('✗ 127 ', result.stdout)
         self.assertEqual(result.stdout.count('✗ 1 '), 1, result.stdout)
         self.assertRegex(result.stdout, r'⏱ (?:[5-9]|[1-9][0-9]+)s ')
+        self.assertIn('⏱ 1m 1s ', result.stdout)
+        self.assertIn('⏱ 1h 2m 3s ', result.stdout)
 
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_bobby_highlights_only_the_hostname_over_ssh(self):

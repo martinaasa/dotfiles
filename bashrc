@@ -134,7 +134,13 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
             unset _dotfiles_bobby_started
             # Bash already reports missing commands with "command not found".
             if (( code != 0 && code != 127 )); then PS1+="✗ $code "; fi
-            if (( elapsed > 5000000 )); then PS1+="⏱ $((elapsed / 1000000))s "; fi
+            if (( elapsed > 5000000 )); then
+                local seconds=$((elapsed / 1000000))
+                PS1+='⏱ '
+                if (( seconds >= 3600 )); then PS1+="$((seconds / 3600))h "; fi
+                if (( seconds >= 60 )); then PS1+="$((seconds / 60 % 60))m "; fi
+                PS1+="$((seconds % 60))s "
+            fi
         }
         safe_append_preexec _dotfiles_bobby_start
         safe_append_prompt_command _dotfiles_bobby_result

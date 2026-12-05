@@ -34,9 +34,10 @@ Both login shells and interactive Bash load it; ordinary scripts inherit PATH.
 An already duplicated inherited PATH is not rewritten; use a fresh login after
 migrating. Bash-it is loaded only when its entrypoint is readable.
 
-The `bobby` prompt shows the exit code after a failed command and elapsed seconds
-for commands taking more than five seconds. It skips exit code 127 because Bash
-already reports missing commands. Quick successful commands use the usual prompt.
+The `bobby` prompt shows the exit code after a failed command and the duration
+of commands taking more than five seconds, formatted as `7s`, `1m 1s` or
+`1h 2m 3s`. It skips exit code 127 because Bash already reports missing
+commands. Quick successful commands use the usual prompt.
 On laptops it also shows the system battery percentage, including
 while plugged in. Laptop detection uses the Linux chassis type, with an ACPI lid
 switch as a fallback when the chassis type is unknown. The clock comes first
