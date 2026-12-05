@@ -4,7 +4,7 @@ set -euo pipefail
 # Resolve the checkout location; home symlinks provide stable runtime paths.
 dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 case "${1-}" in
-    '') files=(shellenv profile bashrc vimrc bash-it gitconfig neofetch) ;;
+    '') files=(shellenv profile bashrc vimrc bash-it neofetch) ;;
     --shell-only) files=(shellenv profile bashrc bash-it) ;;
     *) echo "Usage: $0 [--shell-only]" >&2; exit 2 ;;
 esac
@@ -30,6 +30,51 @@ link_file() {
         backup "$target" "$label"
     fi
     ln -s -- "$source" "$target"
+}
+
+has_git_include() {
+    [[ -f "$1" ]] && git config --file "$1" --no-includes --fixed-value \
+        --get-all include.path '~/.gitconfig.shared' >/dev/null
+}
+
+prepend_git_include() (
+    local config=$1 lock="$1.lock"
+    # Use the same lock as 'git config' and publish the complete file atomically.
+    (set -C; umask 077; : > "$lock") || exit 1
+    trap 'rm -f -- "$lock"' EXIT
+    printf '[include]\n\tpath = ~/.gitconfig.shared\n' > "$lock"
+    if [[ -f "$config" ]]; then
+        cp -p -- "$config" "$backup_dir/git-config-before-include"
+        cat -- "$config" >> "$lock"
+        chmod --reference="$config" "$lock"
+    fi
+    git config --file "$lock" --no-includes --list >/dev/null
+    mv -T -- "$lock" "$config"
+    trap - EXIT
+)
+
+configure_git() {
+    local home_config="$HOME/.gitconfig" xdg_config="${XDG_CONFIG_HOME:-$HOME/.config}/git/config"
+    local config="$home_config"
+    link_file "$dir/gitconfig" "$HOME/.gitconfig.shared" gitconfig-shared
+    if [[ -L "$home_config" && "$home_config" -ef "$dir/gitconfig" ]]; then
+        backup "$home_config" gitconfig
+    fi
+    if [[ -L "$xdg_config" && "$xdg_config" -ef "$dir/gitconfig" ]]; then
+        backup "$xdg_config" xdg-gitconfig
+    fi
+    if has_git_include "$home_config" || has_git_include "$xdg_config"; then
+        return
+    fi
+    # Git reads XDG first. Put shared defaults before all existing host settings.
+    if [[ -f "$xdg_config" ]]; then config="$xdg_config"; fi
+    if [[ -L "$config" && ! -e "$config" ]]; then backup "$config" gitconfig-dangling; fi
+    config=$(realpath -m -- "$config")
+    if [[ -e "$config" ]]; then
+        [[ -f "$config" ]] || { echo "Expected a Git config file at $config" >&2; return 1; }
+        ensure_backup
+    fi
+    prepend_git_include "$config"
 }
 
 read -r version < "$dir/bash-it.version"
@@ -122,6 +167,7 @@ for file in "${files[@]}"; do
     fi
     link_file "$dir/$file" "$HOME/.$file" "$file"
 done
+if [[ -z "${1-}" ]]; then configure_git; fi
 if [[ -e "$HOME/.bash_profile" || -e "$HOME/.bash_login" ]]; then
     echo 'A Bash login file overrides ~/.profile; ensure it sources ~/.profile.' >&2
 fi

@@ -165,6 +165,44 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(active.stdout.strip(), self.old)
         self.assertFalse((self.home / '.dotfiles_old').exists())
 
+    def full_install(self):
+        for name in ('gitconfig', 'vimrc', 'neofetch'):
+            shutil.copy2(ROOT / name, self.repo / name)
+        self.run_cmd(['bash', str(self.repo / 'makesymlinks.sh')])
+
+    def test_full_install_preserves_git_overrides(self):
+        config = self.home / '.gitconfig'
+        original = '[user]\n email = work@example.invalid\n[commit]\n gpgSign = true\n'
+        config.write_text(original)
+        self.full_install()
+        self.assertTrue(config.read_text().endswith(original))
+        self.assertFalse(config.is_symlink())
+        env = dict(self.env, GIT_CONFIG_GLOBAL=str(config))
+        def get(key):
+            return subprocess.check_output(['git', 'config', '--get', key], cwd=self.home, env=env, text=True).strip()
+        self.assertEqual(get('user.email'), 'work@example.invalid')
+        self.assertEqual(get('commit.gpgSign'), 'true')
+        self.assertTrue(get('user.name'))
+        self.full_install()
+        self.assertEqual(config.read_text().count('~/.gitconfig.shared'), 1)
+        backup, = (self.home / '.dotfiles_old').iterdir()
+        self.assertEqual((backup / 'git-config-before-include').read_text(), original)
+
+    def test_migrate_old_git_symlink_and_respect_xdg(self):
+        (self.home / '.gitconfig').symlink_to(self.repo / 'gitconfig')
+        xdg = self.home / '.config/git/config'
+        xdg.parent.mkdir(parents=True)
+        xdg.write_text('[user]\n name = Local Name\n')
+        self.env['XDG_CONFIG_HOME'] = str(self.home / '.config')
+        self.full_install()
+        self.assertFalse((self.home / '.gitconfig').is_symlink())
+        self.assertEqual(xdg.read_text().count('~/.gitconfig.shared'), 1)
+        self.assertEqual((self.repo / 'gitconfig').read_bytes(), (ROOT / 'gitconfig').read_bytes())
+        env = dict(self.env)
+        del env['GIT_CONFIG_GLOBAL']
+        self.assertEqual(subprocess.check_output(['git', 'config', '--get', 'user.name'],
+                                                 cwd=self.home, env=env, text=True).strip(), 'Local Name')
+
     def test_upgrades_standalone_home_clone_in_place(self):
         active = self.home / '.bash-it'
         self.run_cmd(['git', 'clone', '-q', str(self.upstream), str(active)])

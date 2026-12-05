@@ -81,6 +81,15 @@ and the reboot status. `aptupd` refreshes the APT index. `aptupg` installs APT
 and Flatpak upgrades. `aptupgd` also refreshes the index first and cleans up
 unused Flatpaks. `pkgfiles` lists files installed by a Debian package.
 
+Git configuration
+-----------------
+
+Full installation adds `~/.gitconfig.shared` as an include before your own Git
+settings. Your name, email, signing and conditional includes retain precedence.
+When an XDG Git config already exists, the installer prepends the include there
+because Git reads it first. Previous dotfiles-managed `~/.gitconfig` symlinks
+are backed up and replaced by a host-owned configuration.
+
 Neofetch host settings
 ----------------------
 
