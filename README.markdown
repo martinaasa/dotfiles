@@ -36,7 +36,10 @@ migrating. Bash-it is loaded only when its entrypoint is readable.
 
 The `bobby` prompt shows the exit code after a failed command and elapsed seconds
 for commands taking more than five seconds. Quick successful commands use the
-usual prompt.
+usual prompt. On laptops it also shows the system battery percentage, including
+while plugged in. Laptop detection uses the Linux chassis type, with an ACPI lid
+switch as a fallback when the chassis type is unknown. The clock comes first
+on desktops and whenever a laptop's battery level is unavailable.
 
 Keep host-specific Bash settings in `~/.bashrc.local` (loaded before Bash-it,
 so it can override `BASH_IT` and `BASH_IT_THEME`). Login-only settings belong in

@@ -76,13 +76,56 @@ export SCM_CHECK=true
 if [ -r "$BASH_IT/bash_it.sh" ]; then
     . "$BASH_IT/bash_it.sh"
     if [[ $BASH_IT_THEME == bobby ]] && declare -F safe_append_preexec >/dev/null; then
+        _dotfiles_bobby_detect_laptop() {
+            local sys=$1 chassis=
+            _dotfiles_bobby_power_supply=
+            if [[ -r $sys/class/dmi/id/chassis_type ]]; then
+                IFS= read -r chassis < "$sys/class/dmi/id/chassis_type"
+            fi
+            case $chassis in
+                # SMBIOS portable, laptop, notebook, sub-notebook, convertible, detachable.
+                8|9|10|14|31|32) ;;
+                # An ACPI lid switch also identifies laptops with incomplete firmware data.
+                ''|0|1|2) compgen -G "$sys/bus/acpi/devices/PNP0C0D:*" >/dev/null || return 0 ;;
+                *) return 0 ;;
+            esac
+            _dotfiles_bobby_power_supply=$sys/class/power_supply
+        }
+        _dotfiles_bobby_detect_laptop /sys
+
+        # Bobby calls battery_char for each prompt. Read only a present system battery.
+        battery_char() {
+            local supply scope capacity
+            [[ -n $_dotfiles_bobby_power_supply && $THEME_BATTERY_PERCENTAGE_CHECK == true ]] || return 0
+            for supply in "$_dotfiles_bobby_power_supply"/*; do
+                [[ -r $supply/type && $(<"$supply/type") == Battery ]] || continue
+                scope=
+                if [[ -r $supply/scope ]]; then IFS= read -r scope < "$supply/scope"; fi
+                case $scope in
+                    System) ;;
+                    Device) continue ;;
+                    # ACPI laptop batteries often omit scope.
+                    *) [[ ${supply##*/} == BAT* || ${supply##*/} == CMB* ]] || continue ;;
+                esac
+                [[ ! -r $supply/present || $(<"$supply/present") == 1 ]] || continue
+                if [[ -r $supply/capacity ]] && IFS= read -r capacity < "$supply/capacity" &&
+                    [[ $capacity =~ ^([0-9]{1,2}|100)$ ]]; then
+                    printf '%s%02d%%' "$bold_red" "$((10#$capacity))"
+                    return 0
+                fi
+            done
+        } 2>/dev/null  # A hot-plugged supply can disappear between sysfs reads.
+
         _dotfiles_bobby_start() {
             local now=${EPOCHREALTIME:-$SECONDS.000000}
             _dotfiles_bobby_started=${now/[.,]/}
         }
         _dotfiles_bobby_result() {
             local code=$?
-            [[ $BASH_IT_THEME == bobby && -n ${_dotfiles_bobby_started:-} ]] || return 0
+            [[ $BASH_IT_THEME == bobby ]] || return 0
+            # The upstream theme leaves a space before the clock when the battery is hidden.
+            PS1=${PS1/#'\n '/'\n'}
+            [[ -n ${_dotfiles_bobby_started:-} ]] || return 0
             local now=${EPOCHREALTIME:-$SECONDS.000000}
             local elapsed=$(( ${now/[.,]/} - _dotfiles_bobby_started ))
             unset _dotfiles_bobby_started

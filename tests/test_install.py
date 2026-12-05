@@ -301,6 +301,72 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(result.stdout.count('✗ 1 '), 1, result.stdout)
         self.assertRegex(result.stdout, r'⏱ (?:[5-9]|[1-9][0-9]+)s ')
 
+    @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
+    def test_bobby_battery_on_laptops_only(self):
+        self.use_clone_source(ROOT / 'bash-it')
+        shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
+        self.install()
+
+        cases = [
+            # Machine, SMBIOS chassis, system battery capacity, ACPI lid, expected prefix.
+            ('zenbook', '10', '100', True, '100% CLOCK'),
+            ('desktop', '3', '100', False, 'CLOCK'),
+            ('mini-pc', '35', '-1', False, 'CLOCK'),
+            ('server', '17', None, False, 'CLOCK'),
+            ('convertible', '31', '0', True, '00% CLOCK'),
+            ('missing-battery', '9', None, True, 'CLOCK'),
+            ('invalid-level', '9', '-1', True, 'CLOCK'),
+            ('over-full', '9', '101', True, 'CLOCK'),
+            ('missing-dmi', None, '8', True, '08% CLOCK'),
+            ('unknown-chassis', '2', '100', False, 'CLOCK'),
+        ]
+        roots = []
+        for machine, chassis, capacity, lid, _ in cases:
+            root = self.base / machine
+            roots.append(str(root))
+            if chassis:
+                dmi = root / 'class/dmi/id'
+                dmi.mkdir(parents=True)
+                (dmi / 'chassis_type').write_text(chassis + '\n')
+            if lid:
+                (root / 'bus/acpi/devices/PNP0C0D:00').mkdir(parents=True)
+            supplies = {
+                'AC': dict(type='Mains', online='1'),
+                'BAT-mouse': dict(type='Battery', scope='Device', capacity='97'),
+                'BAT-ups': dict(type='UPS', scope='System', capacity='100'),
+                'BAT0': dict(type='Battery', present='0', capacity='77'),
+            }
+            if capacity is not None:
+                supplies['BAT1'] = dict(type='Battery', present='1', capacity=capacity)
+            for name, attributes in supplies.items():
+                supply = root / 'class/power_supply' / name
+                supply.mkdir(parents=True)
+                for key, value in attributes.items():
+                    (supply / key).write_text(value + '\n')
+
+        command = r'''
+            . "$HOME/.bashrc"
+            bold_red=
+            __bobby_clock() { printf CLOCK; }
+            header() {
+                prompt_command
+                _dotfiles_bobby_result
+                local line=${PS1#'\n'}
+                printf '%sCLOCK\n' "${line%%CLOCK*}"
+            }
+            for sys in "$@"; do _dotfiles_bobby_detect_laptop "$sys"; header; done
+            _dotfiles_bobby_detect_laptop "$1"
+            echo 42 > "$1/class/power_supply/BAT1/capacity"
+            header
+            THEME_BATTERY_PERCENTAGE_CHECK=false
+            header
+        '''
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', command, 'test', *roots],
+                                cwd=self.home, env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm'),
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [case[-1] for case in cases] + ['42% CLOCK', 'CLOCK'])
+
     def test_modified_checkout_is_not_overwritten(self):
         self.install()
         entry = self.repo / 'bash-it/bash_it.sh'
