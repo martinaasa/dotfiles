@@ -21,6 +21,11 @@ jobs:
           git -C bash-it checkout --quiet --detach FETCH_HEAD
           test "$(git -C bash-it rev-parse HEAD)" = "$pin"
 
+      - name: Install Ubuntu terminal test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends fzf ripgrep
+
       - name: Run installer, shell and Vim tests
         run: |
           command -v vim

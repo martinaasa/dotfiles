@@ -139,3 +139,17 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
         safe_append_prompt_command _dotfiles_bobby_result
     fi
 fi
+
+# Use fzf's own Bash history picker, including the scripts shipped by older Ubuntu packages.
+if command -v fzf >/dev/null && ! declare -F __fzf_history__ >/dev/null; then
+    if [[ -r /usr/share/doc/fzf/examples/key-bindings.bash ]]; then
+        . /usr/share/doc/fzf/examples/key-bindings.bash
+    elif [[ -r /usr/share/fzf/key-bindings.bash ]]; then
+        . /usr/share/fzf/key-bindings.bash
+    elif [[ -r $HOME/.fzf/shell/key-bindings.bash ]]; then
+        . "$HOME/.fzf/shell/key-bindings.bash"
+    else
+        # Standalone fzf releases since 0.48 embed their Bash integration.
+        source <(fzf --bash 2>/dev/null)
+    fi
+fi

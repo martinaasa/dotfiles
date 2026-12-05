@@ -42,6 +42,11 @@ switch as a fallback when the chassis type is unknown. The clock comes first
 on desktops and whenever a laptop's battery level is unavailable. The hostname
 is purple in a local terminal and bold yellow in an SSH session.
 
+Type a prefix such as `ssh ` and use the up and down arrows to search matching
+commands in this shell's history. With Ubuntu's `fzf` package installed,
+the shell loads its Bash key bindings. Ctrl-R opens a filterable history list
+and places the selection on the command line for editing.
+
 Keep host-specific Bash settings in `~/.bashrc.local` (loaded before Bash-it,
 so it can override `BASH_IT` and `BASH_IT_THEME`). Login-only settings belong in
 `~/.profile.local`. These files live outside the repository. If you have a
@@ -85,7 +90,7 @@ After moving the dotfiles checkout, rerun the installer. `BASH_IT` defaults to
 `~/.bash-it`; an exported value or `~/.bashrc.local` can override it.
 
 Bash-it is pinned to the commit for the stable **v3.2.0** release in
-`bash-it.version`. The 16 entries in `bash-it.enabled` set the component load
+`bash-it.version`. The entries in `bash-it.enabled` set the component load
 order. System completions load first among completions. The `aliases`
 completion loads after the alias groups and replaces the old
 `alias-completion` plugin. Bash-it also loads this repository's `aliases`

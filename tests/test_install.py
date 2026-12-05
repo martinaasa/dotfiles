@@ -92,8 +92,9 @@ class InstallerTests(unittest.TestCase):
         (self.home / '.bash-it/enabled/host.bash').symlink_to('missing')
         (self.repo / 'shellenv').write_text('# local edit\n')
         output = subprocess.check_output([command, 'status', '--remote'], cwd=self.home, env=env, text=True)
+        count = len(self.manifest.splitlines())
         for expected in ('master', ' M shellenv', 'Remote origin refs/heads/master', self.new,
-                         '16/16', 'Broken link:', 'host.bash'):
+                         f'{count}/{count}', 'Broken link:', 'host.bash'):
             self.assertIn(expected, output)
 
     def test_hosts_includes_offline_and_older_checkouts(self):
@@ -333,6 +334,41 @@ esac''',
                                 env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
+    def test_interactive_history_keys(self):
+        self.use_clone_source(ROOT / 'bash-it')
+        shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
+        self.install()
+        fzf = shutil.which('fzf')
+        if fzf:
+            (self.home / '.local/bin/fzf').symlink_to(fzf)
+        command = r'''
+            . "$HOME/.bashrc"
+            bind -p
+            if command -v fzf >/dev/null; then
+                bind -X
+                set -o history
+                history -c
+                history -s 'ssh microserver'
+                history -s 'echo another command'
+                READLINE_LINE=
+                READLINE_POINT=0
+                FZF_DEFAULT_OPTS='--filter=microserver' __fzf_history__ || exit 1
+                printf 'selected: %s\n' "$READLINE_LINE"
+            fi
+        '''
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', command], cwd=self.home,
+                                env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(result.stdout, r'"\\(?:e|M-)\[A": history-search-backward')
+        self.assertRegex(result.stdout, r'"\\(?:e|M-)\[B": history-search-forward')
+        if fzf:
+            self.assertRegex(result.stdout, r'"\\C-r":.*__fzf_history__')
+            self.assertIn('selected: ssh microserver', result.stdout)
+        else:
+            self.assertIn(r'"\C-r": reverse-search-history', result.stdout)
 
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_bobby_prompt_in_a_terminal(self):
