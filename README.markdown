@@ -8,14 +8,13 @@ The setup script is smart enough to back up your existing dotfiles into a
 `~/.dotfiles_old/` directory if you already have any dotfiles of the same name as
 the dotfile symlinks being created in your home directory.
 
-It will also clone Bash-it from https://github.com/Bash-it/bash-it as it's my prefered
-way to handle Bash dotfiles.
+The installer manages a pinned release of Bash-it from https://github.com/Bash-it/bash-it.
 
 So, to recap, the install script will:
 
-1. Back up any existing dotfiles in your home directory to `~/.dotfiles_old/`
-2. Create symlinks to the dotfiles in `~/.dotfiles/` in your home directory
-3. Clone the `Bash-it` repository from Github
+1. Install or upgrade Bash-it and enable the components in `bash-it.enabled`
+2. Back up existing home entries that need replacing under `~/.dotfiles_old/`
+3. Create symlinks from your home directory to the dotfiles in this checkout
 
 Installation
 ------------
@@ -50,19 +49,32 @@ Installation preserves replaced files under a unique `~/.dotfiles_old/install.*`
 directory and skips links already pointing to the expected target. Inspect the
 backups and move any additional host customizations to the local files above.
 The installer resolves its checkout directory and creates absolute symlinks.
-After moving the checkout, rerun the installer. `BASH_IT` defaults to
+Fresh installations link `~/.bash-it` to the Bash-it clone inside the dotfiles
+checkout. An existing standalone Git clone at `~/.bash-it` is upgraded in place.
+After moving the dotfiles checkout, rerun the installer. `BASH_IT` defaults to
 `~/.bash-it`; an exported value or `~/.bashrc.local` can override it.
 
-`bash-it.version` pins Bash-it to a shared baseline revision;
-`bash-it.enabled` records the enabled component symlinks. A fresh installation
-clones that revision and restores the baseline plus the custom aliases.
-Existing additional components are retained. When the Bash-it revision differs,
-the installer fetches the pinned revision if needed, backs up the entire old
-checkout (including ignored custom files), and switches to the pin without
-forcing checkout. Tracked local modifications cause installation to stop.
-Backups are stored in the same unique installation backup directory. To upgrade, review and test the new revision, then update
-the pin and component manifest together. The pin ensures reproducibility; it
-is not a claim that this older version is the latest available.
+Bash-it is pinned to the commit for the stable **v3.2.0** release in
+`bash-it.version`. The 16 entries in `bash-it.enabled` set the component load
+order. System completions load first among completions. The `aliases`
+completion loads after the alias groups and replaces the old
+`alias-completion` plugin. Bash-it also loads this repository's `aliases`
+through its `aliases/custom.aliases.bash` hook.
+
+To upgrade an existing installation, update your dotfiles checkout, run
+`./makesymlinks.sh --shell-only` and open a new Bash shell. From the checkout,
+`git -C "$HOME/.bash-it" rev-parse HEAD` should match `cat bash-it.version`.
+The installer checks the manifest against the target commit before switching.
+It backs up the old Bash-it checkout, including ignored custom files, under
+`~/.dotfiles_old/install.*/bash-it-checkout`. It archives the replaced baseline
+links and preserves host-added components. Tracked local changes stop the
+upgrade. Review the backed-up profile for settings to move to `~/.profile.local`.
+During a Bash-it reload, `~/.bashrc` reads the interactive settings.
+
+Package aliases use APT on systems with `apt`. The update aliases also update
+Flatpak packages when `flatpak` is installed. `pkgfiles` uses `dpkg` when
+available. `chkup` requires the executable `apt-check` helper, and `chkboot`
+reads the reboot marker when present.
 
 Neofetch host settings
 ----------------------
@@ -76,14 +88,7 @@ if command -v mountpoint >/dev/null 2>&1 && mountpoint -q /mnt/tank; then
 fi
 ```
 
-Package aliases are selected according to installed tools. Optional
-update-notifier helpers are enabled only when executable; a missing reboot
-marker is treated as no pending reboot notification.
-
-For an existing machine, pull the repository and run `./makesymlinks.sh --shell-only`.
-Review the backed-up profile for host settings to move into `~/.profile.local`.
-The shell installer does not update system packages or remove extra Bash-it
-components. Start a fresh login afterward. Bash startup supports Bash 3.2+
+The shell installer does not update system packages. Bash startup supports Bash 3.2+
 (including the absence of `GREP_COLOR`); the shared environment uses POSIX syntax.
 
 Installer regression tests run offline with local Git fixtures:
@@ -92,8 +97,8 @@ Installer regression tests run offline with local Git fixtures:
 python3 -m unittest discover -s tests -v
 ```
 
-They cover fresh installation, repeated installation, migration with host
-additions and backups, refusal of tracked local changes, paths containing
-spaces, and environment loading in available POSIX shells. These tests exercise
-the installer with a minimal Bash-it fixture; they do not certify every Bash-it
-plugin on every operating system.
+They cover fresh installation, retries after a failed pin, component migration,
+host additions and backups, invalid manifests, tracked local changes, paths containing
+spaces, and environment loading in available POSIX shells. When the local
+`bash-it/` checkout is present, the suite also starts and reloads an interactive
+Bash shell using the pinned release in a temporary home with spaces in its name.

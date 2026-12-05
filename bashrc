@@ -17,10 +17,12 @@ fi
 
 # Path to the bash it configuration
 export BASH_IT="${BASH_IT:-$HOME/.bash-it}"
+# Login Bash reaches this file through ~/.profile. Reload only the interactive configuration.
+: "${BASH_IT_BASHRC:=$HOME/.bashrc}"
 
 # Lock and Load a custom theme file.
 # Leave empty to disable theming.
-# location /.bash_it/themes/
+# Built-in themes live under "$BASH_IT/themes/".
 export BASH_IT_THEME="${BASH_IT_THEME-bobby}"
 
 # (Advanced): Change this to the name of your remote repo if you

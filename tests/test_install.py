@@ -27,8 +27,13 @@ class InstallerTests(unittest.TestCase):
         self.git('init', '-q')
         self.git('config', 'user.email', 'test@example.invalid')
         self.git('config', 'user.name', 'Test')
-        (self.upstream / 'aliases/available').mkdir(parents=True)
-        (self.upstream / 'aliases/available/test.bash').write_text(':\n')
+        self.manifest = (ROOT / 'bash-it.enabled').read_text()
+        for line in self.manifest.splitlines():
+            _, target = line.split()
+            component = self.upstream / target[3:]  # targets are relative to enabled/
+            component.parent.mkdir(parents=True, exist_ok=True)
+            component.write_text(':\n')
+        (self.upstream / 'plugins/available/alias-completion.plugin.bash').write_text(':\n')
         (self.upstream / 'bash_it.sh').write_text(':\n')
         (self.upstream / '.gitignore').write_text('enabled/\ncustom/\naliases/custom.aliases.bash\n')
         self.git('add', '.')
@@ -38,11 +43,15 @@ class InstallerTests(unittest.TestCase):
         self.git('commit', '-qam', 'new')
         self.new = self.git('rev-parse', 'HEAD').stdout.strip()
         (self.repo / 'bash-it.version').write_text(self.new + '\n')
-        (self.repo / 'bash-it.enabled').write_text('150---test.bash ../aliases/available/test.bash\n')
-        # Route the installer's production clone URL to a local fixture.
+        (self.repo / 'bash-it.enabled').write_text(self.manifest)
+        self.use_clone_source(self.upstream)
+
+    def use_clone_source(self, repository):
+        # Route the installer's production clone URL to a local Git repository.
         config = self.base / 'gitconfig'
-        config.write_text('[url "' + str(self.upstream) + '"]\n insteadOf = https://github.com/Bash-it/bash-it.git\n')
+        config.write_text('[url "' + repository.as_uri() + '"]\n insteadOf = https://github.com/Bash-it/bash-it.git\n')
         self.env['GIT_CONFIG_GLOBAL'] = str(config)
+        self.env['GIT_ALLOW_PROTOCOL'] = 'file'
 
     def run_cmd(self, args, check=True):
         return subprocess.run(args, env=self.env, text=True, capture_output=True, check=check)
@@ -61,22 +70,110 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse((self.home / '.dotfiles_old').exists())
 
     def test_upgrade_preserves_custom_and_profile_backup(self):
+        manifest = self.repo / 'bash-it.enabled'
+        pin = self.repo / 'bash-it.version'
+        manifest.write_text(
+            '150---git.aliases.bash ../aliases/available/git.aliases.bash\n'
+            '150---vim.aliases.bash ../aliases/available/vim.aliases.bash\n'
+            '350---system.completion.bash ../completion/available/system.completion.bash\n'
+            '365---alias-completion.plugin.bash ../plugins/available/alias-completion.plugin.bash\n')
+        pin.write_text(self.old + '\n')
         self.install()
         checkout = self.repo / 'bash-it'
-        self.run_cmd(['git', '-C', str(checkout), 'checkout', '--detach', self.old])
+        enabled = checkout / 'enabled'
         (checkout / 'custom').mkdir()
         (checkout / 'custom/host.bash').write_text('HOST_SETTING=yes\n')
-        (checkout / 'enabled/host.bash').symlink_to('../custom/host.bash')
+        (enabled / 'host.bash').symlink_to('../custom/host.bash')
+        override = enabled / '150---vim.aliases.bash'
+        override.unlink()
+        override.symlink_to('../custom/host.bash')
         (self.home / '.profile').unlink()
         (self.home / '.profile').write_text('# host profile\n')
+        manifest.write_text(self.manifest)
+        pin.write_text(self.new + '\n')
         self.install()
+        self.assertEqual(self.run_cmd(['git', '-C', str(checkout), 'rev-parse', 'HEAD']).stdout.strip(), self.new)
         self.assertEqual((checkout / 'custom/host.bash').read_text(), 'HOST_SETTING=yes\n')
-        self.assertTrue((checkout / 'enabled/host.bash').is_file())
+        self.assertTrue((enabled / 'host.bash').is_file())
+        self.assertEqual(os.readlink(override), '../custom/host.bash')
         backup, = (self.home / '.dotfiles_old').iterdir()
+        for old in ('150---git.aliases.bash', '350---system.completion.bash', '365---alias-completion.plugin.bash'):
+            self.assertFalse((enabled / old).is_symlink())
+            self.assertTrue((backup / 'bash-it-checkout/enabled' / old).is_symlink())
+        for line in self.manifest.splitlines():
+            name, target = line.split()
+            self.assertEqual(os.readlink(enabled / name), target)
+            self.assertTrue((enabled / name).is_file())
         self.assertEqual((backup / 'profile').read_text(), '# host profile\n')
         self.assertTrue((backup / 'bash-it-checkout/custom/host.bash').is_file())
         self.install()
         self.assertEqual(len(list((self.home / '.dotfiles_old').iterdir())), 1)
+
+    def test_missing_component_keeps_old_revision_active(self):
+        pin = self.repo / 'bash-it.version'
+        pin.write_text(self.old + '\n')
+        self.install()
+        pin.write_text(self.new + '\n')
+        (self.repo / 'bash-it.enabled').write_text('350---missing.bash ../completion/available/missing.bash\n')
+        result = self.install(check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Missing Bash-it component', result.stderr)
+        active = self.run_cmd(['git', '-C', str(self.home / '.bash-it'), 'rev-parse', 'HEAD'])
+        self.assertEqual(active.stdout.strip(), self.old)
+        self.assertFalse((self.home / '.dotfiles_old').exists())
+
+    def test_upgrades_standalone_home_clone_in_place(self):
+        active = self.home / '.bash-it'
+        self.run_cmd(['git', 'clone', '-q', str(self.upstream), str(active)])
+        self.run_cmd(['git', '-C', str(active), 'checkout', '--detach', self.old])
+        (active / 'custom').mkdir()
+        (active / 'custom/host.bash').write_text('HOST_SETTING=yes\n')
+        (active / 'enabled').mkdir()
+        (active / 'enabled/host.bash').symlink_to('../custom/host.bash')
+        self.install()
+        self.assertFalse(active.is_symlink())
+        self.assertFalse((self.repo / 'bash-it').exists())
+        self.assertEqual(self.run_cmd(['git', '-C', str(active), 'rev-parse', 'HEAD']).stdout.strip(), self.new)
+        self.assertTrue((active / 'enabled/host.bash').is_file())
+        backup, = (self.home / '.dotfiles_old').iterdir()
+        self.assertTrue((backup / 'bash-it-checkout/custom/host.bash').is_file())
+        self.install()
+        self.assertEqual(list((self.home / '.dotfiles_old').iterdir()), [backup])
+
+    def test_failed_fresh_pin_can_be_retried(self):
+        pin = self.repo / 'bash-it.version'
+        pin.write_text('0' * 40 + '\n')
+        self.assertNotEqual(self.install(check=False).returncode, 0)
+        self.assertFalse((self.repo / 'bash-it').exists())
+        self.assertEqual(list(self.repo.glob('.bash-it.*')), [])
+        pin.write_text(self.new + '\n')
+        self.install()
+        self.assertTrue((self.home / '.bash-it/bash_it.sh').is_file())
+
+    def test_plain_directory_cannot_select_parent_git_checkout(self):
+        self.run_cmd(['git', 'init', '-q', str(self.repo)])
+        (self.repo / 'bash-it').mkdir()
+        result = self.install(check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('must be the root of a Bash-it checkout', result.stderr)
+        self.assertFalse((self.home / '.bash-it').is_symlink())
+
+    @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
+    def test_interactive_pinned_release(self):
+        self.use_clone_source(ROOT / 'bash-it')
+        shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
+        self.install()
+        (self.home / '.profile.local').write_text('login_loads=$((${login_loads:-0} + 1))\n')
+        (self.home / '.bashrc.local').write_text('shell_loads=$((${shell_loads:-0} + 1))\n')
+        command = (
+            '. "$HOME/.profile" && bash-it reload && '
+            '[[ $login_loads == 1 && $shell_loads == 2 && $BASH_IT_THEME == bobby ]] && '
+            'declare -F __bobby_clock _set_pkg_aliases _bash-it-component-completion-callback-on-init-aliases && '
+            'alias g && complete -p bash-it')
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', command], cwd=self.home,
+                                env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_modified_checkout_is_not_overwritten(self):
         self.install()

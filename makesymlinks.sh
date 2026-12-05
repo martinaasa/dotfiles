@@ -33,50 +33,90 @@ link_file() {
 }
 
 read -r version < "$dir/bash-it.version"
-if [[ ! -e "$dir/bash-it" ]]; then
-    git clone --no-checkout https://github.com/Bash-it/bash-it.git "$dir/bash-it"
-    git -C "$dir/bash-it" checkout --no-overwrite-ignore --detach "$version"
+checkout="$dir/bash-it"
+# A standalone Bash-it clone already in use should keep its host components.
+home_checkout="$HOME/.bash-it"
+if [[ ! -L "$home_checkout" && -d "$home_checkout/.git" && -f "$home_checkout/bash_it.sh" ]]; then
+    checkout="$home_checkout"
 fi
-if [[ -n "$(git -C "$dir/bash-it" status --porcelain --untracked-files=no)" ]]; then
-    echo 'Bash-it has tracked local changes; preserve them before installing.' >&2
-    exit 1
-fi
-if [[ "$(git -C "$dir/bash-it" rev-parse HEAD)" != "$version" ]]; then
-    if ! git -C "$dir/bash-it" cat-file -e "$version^{commit}" 2>/dev/null; then
-        git -C "$dir/bash-it" fetch origin "$version"
+worktree="$checkout"
+current=''
+if [[ -e "$checkout" || -L "$checkout" ]]; then
+    root=$(git -C "$checkout" rev-parse --show-toplevel)
+    if [[ ! "$root" -ef "$checkout" ]]; then
+        echo "$checkout must be the root of a Bash-it checkout." >&2
+        exit 1
     fi
-    # Preserve the entire old checkout, including ignored local components.
-    ensure_backup
-    cp -a "$dir/bash-it" "$backup_dir/bash-it-checkout"
-    # Never force checkout: Git must refuse conflicting local files.
-    git -C "$dir/bash-it" checkout --no-overwrite-ignore --detach "$version"
+    changes=$(git -C "$checkout" status --porcelain --untracked-files=no)
+    if [[ -n "$changes" ]]; then
+        echo 'Bash-it has tracked local changes; preserve them before installing.' >&2
+        exit 1
+    fi
+    current=$(git -C "$checkout" rev-parse HEAD)
+else
+    staging=$(mktemp -d "$dir/.bash-it.XXXXXXXX")
+    trap 'rm -rf -- "$staging"' EXIT
+    worktree="$staging/bash-it"
+    git clone --no-checkout https://github.com/Bash-it/bash-it.git "$worktree"
 fi
 
-# Validate the whole manifest before changing enabled components or home links.
+if ! git -C "$worktree" cat-file -e "$version^{commit}" 2>/dev/null; then
+    git -C "$worktree" fetch origin "$version"
+fi
+# Check every baseline file in the pinned tree before switching the active checkout.
 while read -r name target; do
     [[ -n "$name" ]] || continue
-    if [[ ! -f "$dir/bash-it/enabled/$target" ]]; then
-        # enabled may not exist on a fresh clone.
-        if [[ ! -f "$dir/bash-it/${target#../}" ]]; then
-            echo "Missing Bash-it component: $target" >&2
-            exit 1
-        fi
+    if [[ "$(git -C "$worktree" cat-file -t "$version:${target#../}" 2>/dev/null)" != blob ]]; then
+        echo "Missing Bash-it component in $version: $target" >&2
+        exit 1
     fi
 done < "$dir/bash-it.enabled"
 
+if [[ "$current" != "$version" ]]; then
+    if [[ -n "$current" ]]; then
+        ensure_backup
+        cp -a "$checkout/." "$backup_dir/bash-it-checkout"
+    fi
+    git -C "$worktree" checkout --no-overwrite-ignore --detach "$version"
+fi
+if [[ "$worktree" != "$checkout" ]]; then
+    mv -- "$worktree" "$dir/"
+fi
+
 # Keep existing host additions; restore the versioned baseline on new hosts.
-mkdir -p "$dir/bash-it/enabled"
+enabled="$checkout/enabled"
+mkdir -p "$enabled"
 while read -r name target; do
     [[ -n "$name" ]] || continue
-    if [[ ! -f "$dir/bash-it/enabled/$target" ]]; then
+    if [[ ! -f "$enabled/$target" ]]; then
         echo "Missing Bash-it component: $target" >&2
         exit 1
     fi
-    link_file "$target" "$dir/bash-it/enabled/$name" "bash-it-$name"
+    link_file "$target" "$enabled/$name" "bash-it-$name"
 done < "$dir/bash-it.enabled"
-link_file "$dir/aliases" "$dir/bash-it/aliases/custom.aliases.bash" bash-it-custom-aliases
+
+# Retire only the exact old baseline links after installing their replacements.
+retire_link() {
+    local old=$1 target=$2 replacement=$3
+    local link="$enabled/$old"
+    if [[ -L "$enabled/$replacement" && -L "$link" && "$(readlink -- "$link")" == "$target" ]]; then
+        backup "$link" "bash-it-$old"
+    fi
+}
+for alias_group in fuck general git vim; do
+    alias_file="$alias_group.aliases.bash"
+    retire_link "150---$alias_file" "../aliases/available/$alias_file" "750---$alias_file"
+done
+retire_link 350---system.completion.bash ../completion/available/system.completion.bash \
+    325---system.completion.bash
+retire_link 365---alias-completion.plugin.bash ../plugins/available/alias-completion.plugin.bash \
+    800---aliases.completion.bash
+link_file "$dir/aliases" "$checkout/aliases/custom.aliases.bash" bash-it-custom-aliases
 
 for file in "${files[@]}"; do
+    if [[ "$file" == bash-it && "$home_checkout" -ef "$checkout" ]]; then
+        continue
+    fi
     link_file "$dir/$file" "$HOME/.$file" "$file"
 done
 if [[ -e "$HOME/.bash_profile" || -e "$HOME/.bash_login" ]]; then
