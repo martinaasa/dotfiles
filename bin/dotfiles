@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script=$(realpath -- "${BASH_SOURCE[0]}")
+repo=$(dirname -- "$(dirname -- "$script")")
+
+bash_it_revision() {
+    local path=$1 root
+    root=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) && [[ "$path" -ef "$root" ]] &&
+        git -C "$path" rev-parse --verify HEAD
+}
+
+show_status() {
+    local remote_check=${1-} active=${BASH_IT:-$HOME/.bash-it} pin installed branch remote ref tip
+    local name target link valid=0 total=0
+    read -r pin < "$repo/bash-it.version"
+    printf 'Dotfiles %s at %s\n' "$(git -C "$repo" rev-parse --short HEAD)" "$repo"
+    git --no-optional-locks -C "$repo" status --short --branch
+    if [[ $remote_check == --remote ]]; then
+        branch=$(git -C "$repo" symbolic-ref --quiet --short HEAD || :)
+        remote=$(git -C "$repo" config --get "branch.$branch.remote" || echo origin)
+        ref=$(git -C "$repo" config --get "branch.$branch.merge" || echo HEAD)
+        tip=$(git -C "$repo" ls-remote --exit-code "$remote" "$ref")
+        printf 'Remote %s %s at %s\n' "$remote" "$ref" "${tip%%[[:space:]]*}"
+    fi
+    installed=$(bash_it_revision "$active" || :)
+    printf 'Bash-it at %s\n  pinned    %s\n  installed %s\n' "$active" "$pin" "${installed:-missing}"
+    while read -r name target; do
+        [[ -n "$name" ]] || continue
+        total=$((total + 1))
+        link="$active/enabled/$name"
+        if [[ -L "$link" && -f "$link" && "$link" -ef "$active/enabled/$target" ]]; then
+            valid=$((valid + 1))
+        else
+            printf '  Missing or incorrect component: %s\n' "$name"
+        fi
+    done < "$repo/bash-it.enabled"
+    printf 'Baseline components: %d/%d\n' "$valid" "$total"
+    for link in "$active/enabled/"*; do
+        if [[ -L "$link" && ! -e "$link" ]]; then
+            printf '  Broken link: %s -> %s\n' "$link" "$(readlink -- "$link")"
+        fi
+    done
+    if [[ ! "$active/aliases/custom.aliases.bash" -ef "$repo/aliases" ]]; then
+        printf 'Custom aliases are missing or point to another checkout.\n'
+    fi
+}
+
+case "${1-}" in
+    status)
+        if [[ $# == 1 || ( $# == 2 && $2 == --remote ) ]]; then
+            show_status "${2-}"
+            exit
+        fi ;;
+esac
+echo 'Usage: dotfiles status [--remote]' >&2
+exit 2

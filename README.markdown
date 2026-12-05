@@ -45,6 +45,10 @@ To install only the shell configuration:
 ./makesymlinks.sh --shell-only
 ```
 
+The installer puts the `dotfiles` command in `~/.local/bin`. Run `dotfiles status`
+from any directory to see the branch, commit, working tree changes, Bash-it pin,
+installed revision and component links. Add `--remote` to query the upstream ref.
+
 Installation preserves replaced files under a unique `~/.dotfiles_old/install.*`
 directory and skips links already pointing to the expected target. Inspect the
 backups and move any additional host customizations to the local files above.

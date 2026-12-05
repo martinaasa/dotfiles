@@ -20,6 +20,7 @@ class InstallerTests(unittest.TestCase):
         self.repo.mkdir()
         for name in ('makesymlinks.sh', 'bashrc', 'profile', 'shellenv', 'aliases'):
             shutil.copy2(ROOT / name, self.repo / name)
+        shutil.copytree(ROOT / 'bin', self.repo / 'bin')
         self.env = dict(os.environ, HOME=str(self.home), GIT_CONFIG_NOSYSTEM='1',
                         GIT_CONFIG_GLOBAL=os.devnull)
         self.upstream = self.base / 'upstream'
@@ -68,6 +69,30 @@ class InstallerTests(unittest.TestCase):
             self.assertEqual((self.home / ('.' + name)).resolve(), self.repo / name)
         self.install()
         self.assertFalse((self.home / '.dotfiles_old').exists())
+
+    def init_dotfiles_git(self):
+        self.run_cmd(['git', 'init', '-q', '-b', 'master', str(self.repo)])
+        prefix = ['git', '-C', str(self.repo)]
+        self.run_cmd(prefix + ['add', '.'])
+        self.run_cmd(prefix + ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                               'commit', '-qm', 'dotfiles'])
+        remote = self.base / 'dotfiles.git'
+        self.run_cmd(['git', 'clone', '--bare', str(self.repo), str(remote)])
+        self.run_cmd(prefix + ['remote', 'add', 'origin', str(remote)])
+        self.run_cmd(prefix + ['fetch', 'origin'])
+        self.run_cmd(prefix + ['branch', '-u', 'origin/master'])
+
+    def test_dotfiles_status_from_installed_command(self):
+        self.init_dotfiles_git()
+        self.install()
+        command = str(self.home / '.local/bin/dotfiles')
+        env = dict(self.env, BASH_IT=str(self.home / '.bash-it'))
+        (self.home / '.bash-it/enabled/host.bash').symlink_to('missing')
+        (self.repo / 'shellenv').write_text('# local edit\n')
+        output = subprocess.check_output([command, 'status', '--remote'], cwd=self.home, env=env, text=True)
+        for expected in ('master', ' M shellenv', 'Remote origin refs/heads/master', self.new,
+                         '16/16', 'Broken link:', 'host.bash'):
+            self.assertIn(expected, output)
 
     def test_upgrade_preserves_custom_and_profile_backup(self):
         manifest = self.repo / 'bash-it.enabled'

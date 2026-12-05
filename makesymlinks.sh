@@ -113,6 +113,9 @@ retire_link 365---alias-completion.plugin.bash ../plugins/available/alias-comple
     800---aliases.completion.bash
 link_file "$dir/aliases" "$checkout/aliases/custom.aliases.bash" bash-it-custom-aliases
 
+mkdir -p "$HOME/.local/bin"
+link_file "$dir/bin/dotfiles" "$HOME/.local/bin/dotfiles" bin-dotfiles
+
 for file in "${files[@]}"; do
     if [[ "$file" == bash-it && "$home_checkout" -ef "$checkout" ]]; then
         continue
