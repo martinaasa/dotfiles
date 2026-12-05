@@ -69,6 +69,8 @@ class InstallerTests(unittest.TestCase):
         self.install()
         for name in ('profile', 'shellenv', 'bashrc', 'bash-it'):
             self.assertEqual((self.home / ('.' + name)).resolve(), self.repo / name)
+        for tool in ('dotfiles', 'sysinfo', 'tat'):
+            self.assertEqual((self.home / '.local/bin' / tool).resolve(), self.repo / 'bin' / tool)
         self.install()
         self.assertFalse((self.home / '.dotfiles_old').exists())
 

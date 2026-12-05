@@ -197,7 +197,7 @@ done < "$dir/bash-it.enabled"
 link_file "$dir/aliases" "$checkout/aliases/custom.aliases.bash" bash-it-custom-aliases
 
 make_dir "$HOME/.local/bin"
-for tool in dotfiles sysinfo; do
+for tool in dotfiles sysinfo tat; do
     link_file "$dir/bin/$tool" "$HOME/.local/bin/$tool" "bin-$tool"
 done
 

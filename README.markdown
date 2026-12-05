@@ -129,6 +129,17 @@ The choice is stored in `$XDG_CONFIG_HOME/dotfiles/packages.conf` (normally
 versioned lists in `packages/` to change the desired software.
 The comparison reads the local package databases and does not install software.
 
+Persistent terminal sessions
+----------------------------
+
+Run `tat drift` after connecting to the microserver to create or reattach to
+the tmux session named `drift`. Detach with Ctrl-B then D. After an SSH
+disconnect, log back into the same host and run `tat drift` to resume.
+With no argument `tat` uses the current directory's name. New sessions start
+in that directory, and invoking `tat` inside tmux switches the current client.
+Dots and colons in session names become underscores. The Ubuntu `tmux` package
+provides the runtime.
+
 Vim project search
 ------------------
 

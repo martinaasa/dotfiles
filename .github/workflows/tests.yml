@@ -24,7 +24,7 @@ jobs:
       - name: Install Ubuntu terminal test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends fzf ripgrep
+          sudo apt-get install -y --no-install-recommends fzf ripgrep tmux
 
       - name: Run installer, shell and Vim tests
         run: |

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if (( $# > 1 )) || [[ $# == 1 && -z $1 ]]; then
+    echo 'Usage: tat [session]' >&2
+    exit 2
+fi
+if ! command -v tmux >/dev/null; then
+    echo 'tat requires tmux. Install the Ubuntu tmux package.' >&2
+    exit 127
+fi
+
+# tmux reserves dots and colons in session targets.
+name=${1-${PWD##*/}}
+name=${name//[.:]/_}
+name=${name:-root}
+if [[ -z ${TMUX:-} ]]; then
+    exec tmux new-session -A -s "$name" -c "$PWD"
+fi
+
+target="=$name"
+if ! tmux has-session -t "$target" 2>/dev/null; then
+    # Another client might have created this exact session in the meantime.
+    tmux new-session -d -s "$name" -c "$PWD" || tmux has-session -t "$target"
+fi
+exec tmux switch-client -t "$target"
