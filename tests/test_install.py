@@ -1,6 +1,7 @@
 """Offline installer regression tests: python3 -m unittest discover -s tests."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -380,7 +381,8 @@ esac''',
         commands = [
             'dotfiles_test_missing_command', 'printf "status=%s\\n" "$?"', 'false', 'true', 'sleep 5.2',
             # Freeze the clock to exercise exact long durations without waiting.
-            'unset EPOCHREALTIME; EPOCHREALTIME=10000.000000; _dotfiles_bobby_started=$(((10000 - 61) * 1000000))',
+            'unset EPOCHREALTIME; EPOCHREALTIME=10000.000000; _dotfiles_bobby_started=$(((10000 - 21) * 1000000))',
+            '_dotfiles_bobby_started=$(((10000 - 61) * 1000000))',
             '_dotfiles_bobby_started=$(((10000 - 3723) * 1000000))',
             'exit 0',
         ]
@@ -393,9 +395,10 @@ esac''',
         self.assertIn('status=127', result.stdout)
         self.assertNotIn('✗ 127 ', result.stdout)
         self.assertEqual(result.stdout.count('✗ 1 '), 1, result.stdout)
-        self.assertRegex(result.stdout, r'⏱ (?:[5-9]|[1-9][0-9]+)s ')
-        self.assertIn('⏱ 1m 1s ', result.stdout)
-        self.assertIn('⏱ 1h 2m 3s ', result.stdout)
+        prompt = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', result.stdout)
+        for duration in (r'(?:[5-9]|[1-5]\d)s', '21s', '1m 1s', '1h 2m 3s'):
+            self.assertRegex(prompt, rf'⌚  ⏱ {duration}  \S+ in [^\n]+\n+[^\n]*→ ')
+        self.assertNotRegex(prompt, r'→ ⏱')
 
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_bobby_highlights_only_the_hostname_over_ssh(self):
@@ -409,11 +412,17 @@ esac''',
             _dotfiles_bobby_result
             original=$PS1
             [[ $original == *"$purple\\h "* ]] || exit 1
+            unset EPOCHREALTIME
+            EPOCHREALTIME=10000.000000
             for variable in SSH_TTY SSH_CONNECTION; do
                 printf -v "$variable" '%s' test
                 prompt_command
                 _dotfiles_bobby_result
                 [[ $PS1 == *"$bold_yellow\\h "* && ${PS1/"$bold_yellow\\h "/"$purple\\h "} == "$original" ]] || exit 2
+                _dotfiles_bobby_started=$(((10000 - 21) * 1000000))
+                prompt_command
+                _dotfiles_bobby_result
+                [[ $PS1 == *"⏱ 21s  $bold_yellow\\h "* ]] || exit 3
                 unset "$variable"
             done
         '''

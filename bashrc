@@ -125,8 +125,10 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
             [[ $BASH_IT_THEME == bobby ]] || return 0
             # The upstream theme leaves a space before the clock when the battery is hidden.
             PS1=${PS1/#'\n '/'\n'}
+            local hostname_prompt="$purple\h "
             if [[ -n ${SSH_CONNECTION:-${SSH_TTY:-}} ]]; then
-                PS1=${PS1/"$purple\\h "/"$bold_yellow\\h "}
+                hostname_prompt="$bold_yellow\h "
+                PS1=${PS1/"$purple\\h "/"$hostname_prompt"}
             fi
             [[ -n ${_dotfiles_bobby_started:-} ]] || return 0
             local now=${EPOCHREALTIME:-$SECONDS.000000}
@@ -136,10 +138,11 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
             if (( code != 0 && code != 127 )); then PS1+="✗ $code "; fi
             if (( elapsed > 5000000 )); then
                 local seconds=$((elapsed / 1000000))
-                PS1+='⏱ '
-                if (( seconds >= 3600 )); then PS1+="$((seconds / 3600))h "; fi
-                if (( seconds >= 60 )); then PS1+="$((seconds / 60 % 60))m "; fi
-                PS1+="$((seconds % 60))s "
+                local duration='⏱ '
+                if (( seconds >= 3600 )); then duration+="$((seconds / 3600))h "; fi
+                if (( seconds >= 60 )); then duration+="$((seconds / 60 % 60))m "; fi
+                duration+="$((seconds % 60))s"
+                PS1=${PS1/" $hostname_prompt"/" $reset_color$duration  $hostname_prompt"}
             fi
         }
         safe_append_preexec _dotfiles_bobby_start
