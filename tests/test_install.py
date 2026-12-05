@@ -203,6 +203,39 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(subprocess.check_output(['git', 'config', '--get', 'user.name'],
                                                  cwd=self.home, env=env, text=True).strip(), 'Local Name')
 
+    def test_fresh_dry_run_is_offline_and_leaves_home_intact(self):
+        for name in ('gitconfig', 'vimrc', 'neofetch'):
+            shutil.copy2(ROOT / name, self.repo / name)
+        (self.home / '.gitconfig').symlink_to(self.repo / 'gitconfig')
+        profile = self.home / '.profile'
+        profile.write_text('# original\n')
+        installer = str(self.repo / 'makesymlinks.sh')
+        output = self.run_cmd([installer, '--dry-run']).stdout
+        for expected in [self.new, 'Clone Bash-it', 'bin/sysinfo', '.vimrc', 'Back up', str(profile),
+                         'Prepend include ~/.gitconfig.shared to ' + str(self.home / '.gitconfig')]:
+            self.assertIn(expected, output)
+        self.assertEqual({p.name for p in self.home.iterdir()}, {'.gitconfig', '.profile'})
+        self.assertEqual(profile.read_text(), '# original\n')
+        self.assertTrue((self.home / '.gitconfig').is_symlink())
+        self.assertFalse((self.repo / 'bash-it').exists())
+        for args in (['--dry-run', '--shell-only'], ['--shell-only', '--dry-run']):
+            self.assertNotIn('.vimrc', self.run_cmd([installer, *args]).stdout)
+
+    def test_upgrade_preview_preserves_revision_index_and_legacy_links(self):
+        self.install()
+        checkout = self.repo / 'bash-it'
+        self.run_cmd(['git', '-C', str(checkout), 'checkout', '--detach', self.old])
+        legacy = checkout / 'enabled/365---alias-completion.plugin.bash'
+        legacy.symlink_to('../plugins/available/alias-completion.plugin.bash')
+        before = (checkout / '.git/index').stat().st_mtime_ns
+        output = self.run_cmd([str(self.repo / 'makesymlinks.sh'), '--shell-only', '--dry-run']).stdout
+        for expected in (self.old + ' -> ' + self.new, 'bash-it-checkout', '365---alias-completion.plugin.bash'):
+            self.assertIn(expected, output)
+        self.assertEqual((checkout / '.git/index').stat().st_mtime_ns, before)
+        self.assertTrue(legacy.is_symlink())
+        self.assertFalse((self.home / '.dotfiles_old').exists())
+        self.assertEqual(self.run_cmd(['git', '-C', str(checkout), 'rev-parse', 'HEAD']).stdout.strip(), self.old)
+
     def test_upgrades_standalone_home_clone_in_place(self):
         active = self.home / '.bash-it'
         self.run_cmd(['git', 'clone', '-q', str(self.upstream), str(active)])

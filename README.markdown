@@ -53,6 +53,12 @@ The installer puts the `dotfiles` command in `~/.local/bin`. Run `dotfiles statu
 from any directory to see the branch, commit, working tree changes, Bash-it pin,
 installed revision and component links. Add `--remote` to query the upstream ref.
 
+Use `./makesymlinks.sh --dry-run` to preview a full installation. Combine it
+with `--shell-only` in either order. The preview lists link changes, backup
+entries, the Git include and the Bash-it revision. An uncached pin is verified
+at installation time. The preview works offline and leaves the checkout and home
+untouched. The actual run chooses a unique backup directory.
+
 Installation preserves replaced files under a unique `~/.dotfiles_old/install.*`
 directory and skips links already pointing to the expected target. Inspect the
 backups and move any additional host customizations to the local files above.
