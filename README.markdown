@@ -94,6 +94,14 @@ and the reboot status. `aptupd` refreshes the APT index. `aptupg` installs APT
 and Flatpak upgrades. `aptupgd` also refreshes the index first and cleans up
 unused Flatpaks. `pkgfiles` lists files installed by a Debian package.
 
+Vim project search
+------------------
+
+Use `,g` to search for literal text across the Git worktree, or select text
+and press `gv`. Outside Git, searches start in Vim's working directory.
+Vim uses ripgrep when installed and its built-in `:vimgrep` otherwise.
+The results open in quickfix. Use `,n` and `,p` for the next and previous match.
+
 Git configuration
 -----------------
 

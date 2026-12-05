@@ -312,21 +312,56 @@ autocmd BufWrite *.coffee :call DeleteTrailingWS()
 
 
 """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Ag searching and cope displaying
-"    requires ag.vim - it's much better than vimgrep/grep
+" => Project search and quickfix
 """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" When you press gv you Ag after the selected text
-vnoremap <silent> gv :call VisualSelection('gv', '')<CR>
+function! s:ProjectSearch(query) abort
+    if empty(a:query)
+        return
+    endif
+    let start = empty(expand('%:p')) || &buftype !=# '' ? getcwd() : expand('%:p:h')
+    let root = getcwd()
+    if executable('git')
+        let paths = systemlist('git -C ' . shellescape(start) . ' rev-parse --show-toplevel 2>/dev/null')
+        if !v:shell_error && !empty(paths)
+            let root = paths[0]
+        endif
+    endif
 
-" Open Ag and put the cursor in the right position
-map <leader>g :Ag 
+    if executable('rg')
+        let lines = systemlist('rg --no-config --vimgrep --color=never --fixed-strings --multiline -- '
+                    \ . shellescape(a:query) . ' ' . shellescape(root))
+        if v:shell_error > 1
+            echohl ErrorMsg | echomsg join(lines, "\n") | echohl None
+            return
+        endif
+        call setqflist([], ' ', {'title': a:query, 'lines': lines, 'efm': '%f:%l:%c:%m'})
+    else
+        let saved_search = @/
+        try
+            let @/ = '\V\C' . substitute(escape(a:query, '\'), "\n", '\\n', 'g')
+            execute 'silent vimgrep //gj ' . fnameescape(root) . '/**/*'
+        catch /^Vim\%((\a\+)\)\=:E\%(480\|683\):/
+            call setqflist([], ' ', {'title': a:query, 'items': []})
+        finally
+            let @/ = saved_search
+        endtry
+    endif
+    botright cwindow
+    if empty(getqflist())
+        echo 'No project matches.'
+    endif
+endfunction
+
+command! -nargs=+ ProjectSearch call <SID>ProjectSearch(<q-args>)
+nnoremap <leader>g :ProjectSearch<Space>
+xnoremap <silent> gv :<C-u>call VisualSelection('gv', '')<CR>
 
 " When you press <leader>r you can search and replace the selected text
 vnoremap <silent> <leader>r :call VisualSelection('replace', '')<CR>
 
 " Do :help cope if you are unsure what cope is. It's super useful!
 "
-" When you search with Ag, display your results in cope by doing:
+" To display the search results in the quickfix window:
 "   <leader>cc
 "
 " To go to the next search result do:
@@ -382,20 +417,24 @@ function! CmdLine(str)
 endfunction 
 
 function! VisualSelection(direction, extra_filter) range
-    let l:saved_reg = @"
-    execute "normal! vgvy"
-
-    let l:pattern = escape(@", '\\/.*$^~[]')
-    let l:pattern = substitute(l:pattern, "\n$", "", "")
+    let saved = getreginfo('z')
+    let unnamed = getreginfo('"')
+    try
+        normal! gv"zy
+        let selected = substitute(@z, "\n$", '', '')
+    finally
+        call setreg('z', saved)
+        call setreg('"', unnamed)
+    endtry
+    let l:pattern = escape(selected, '\\/.*$^~[]')
 
     if a:direction == 'gv'
-        call CmdLine("Ag \"" . l:pattern . "\" " )
+        call s:ProjectSearch(selected)
     elseif a:direction == 'replace'
         call CmdLine("%s" . '/'. l:pattern . '/')
     endif
 
     let @/ = l:pattern
-    let @" = l:saved_reg
 endfunction
 
 

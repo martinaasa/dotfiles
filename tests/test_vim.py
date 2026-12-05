@@ -11,6 +11,48 @@ VIM = shutil.which('vim')
 
 @unittest.skipUnless(VIM, 'requires Vim')
 class VimTests(unittest.TestCase):
+    def test_project_search_from_a_subdirectory(self):
+        for backend in ('vimgrep', 'rg'):
+            if backend == 'rg' and not shutil.which('rg'):
+                continue
+            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as work:
+                base = Path(work)
+                project = base / "work tree's files"
+                subdir = project / 'nested'
+                subdir.mkdir(parents=True)
+                subprocess.run(['git', 'init', '-q', str(project)], check=True)
+                needle = 'quoted [text]|$HOME'
+                current = subdir / 'current.txt'
+                current.write_text(needle + '\n')
+                (project / 'other file.txt').write_text('also ' + needle + '\n')
+                programs = base / 'bin'
+                programs.mkdir()
+                for tool in (('git', 'rg') if backend == 'rg' else ('git',)):
+                    (programs / tool).symlink_to(shutil.which(tool))
+                env = dict(os.environ, HOME=work, PATH=str(programs), SHELL='/bin/sh')
+                script = base / 'check.vim'
+                script.write_text(r'''
+                    call feedkeys(",gquoted [text]|$HOME\<CR>", 'xt')
+                    call assert_equal(2, len(getqflist()))
+                    call assert_equal([1, 1], map(getqflist(), 'v:val.valid'))
+                    cclose
+                    call setreg('z', 'saved register')
+                    execute "normal gg0v$gv"
+                    call assert_equal(2, len(getqflist()))
+                    call assert_equal('saved register', getreg('z'))
+                    cclose
+                    normal ,n
+                    normal ,p
+                    ProjectSearch nonexistent-string
+                    call assert_equal([], getqflist())
+                    call writefile(v:errors, $HOME . '/errors')
+                    if !empty(v:errors) | cquit | endif
+                    qa!
+                ''')
+                result = subprocess.run([VIM, '-Nu', str(ROOT / 'vimrc'), '-i', 'NONE', '-n', '-es',
+                                         str(current), '-S', str(script)], cwd=subdir, env=env, timeout=15)
+                self.assertEqual(result.returncode, 0, (base / 'errors').read_text())
+
     def test_close_and_privileged_write(self):
         with tempfile.TemporaryDirectory() as work:
             base = Path(work)
