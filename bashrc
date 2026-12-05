@@ -75,4 +75,21 @@ export SCM_CHECK=true
 # Load Bash It when installed.
 if [ -r "$BASH_IT/bash_it.sh" ]; then
     . "$BASH_IT/bash_it.sh"
+    if [[ $BASH_IT_THEME == bobby ]] && declare -F safe_append_preexec >/dev/null; then
+        _dotfiles_bobby_start() {
+            local now=${EPOCHREALTIME:-$SECONDS.000000}
+            _dotfiles_bobby_started=${now/[.,]/}
+        }
+        _dotfiles_bobby_result() {
+            local code=$?
+            [[ $BASH_IT_THEME == bobby && -n ${_dotfiles_bobby_started:-} ]] || return 0
+            local now=${EPOCHREALTIME:-$SECONDS.000000}
+            local elapsed=$(( ${now/[.,]/} - _dotfiles_bobby_started ))
+            unset _dotfiles_bobby_started
+            if (( code != 0 )); then PS1+="✗ $code "; fi
+            if (( elapsed > 5000000 )); then PS1+="⏱ $((elapsed / 1000000))s "; fi
+        }
+        safe_append_preexec _dotfiles_bobby_start
+        safe_append_prompt_command _dotfiles_bobby_result
+    fi
 fi

@@ -34,6 +34,10 @@ Both login shells and interactive Bash load it; ordinary scripts inherit PATH.
 An already duplicated inherited PATH is not rewritten; use a fresh login after
 migrating. Bash-it is loaded only when its entrypoint is readable.
 
+The `bobby` prompt shows the exit code after a failed command and elapsed seconds
+for commands taking more than five seconds. Quick successful commands use the
+usual prompt.
+
 Keep host-specific Bash settings in `~/.bashrc.local` (loaded before Bash-it,
 so it can override `BASH_IT` and `BASH_IT_THEME`). Login-only settings belong in
 `~/.profile.local`. These files live outside the repository. If you have a

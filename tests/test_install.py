@@ -256,6 +256,19 @@ class InstallerTests(unittest.TestCase):
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
+    def test_bobby_prompt_in_a_terminal(self):
+        self.use_clone_source(ROOT / 'bash-it')
+        shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
+        self.install()
+        result = subprocess.run(['script', '-qefc', 'bash --noprofile -i', '/dev/null'],
+                                cwd=self.home, input='false\ntrue\nsleep 5.2\nexit 0\n', text=True,
+                                env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
+                                capture_output=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.count('✗ 1 '), 1, result.stdout)
+        self.assertRegex(result.stdout, r'⏱ (?:[5-9]|[1-9][0-9]+)s ')
+
     def test_modified_checkout_is_not_overwritten(self):
         self.install()
         entry = self.repo / 'bash-it/bash_it.sh'
