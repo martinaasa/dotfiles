@@ -378,10 +378,14 @@ esac''',
         shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
         self.install()
         result = subprocess.run(['script', '-qefc', 'bash --noprofile -i', '/dev/null'],
-                                cwd=self.home, input='false\ntrue\nsleep 5.2\nexit 0\n', text=True,
+                                cwd=self.home, input='dotfiles_test_missing_command\nprintf "status=%s\\n" "$?"\n'
+                                'false\ntrue\nsleep 5.2\nexit 0\n', text=True,
                                 env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
                                 capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('dotfiles_test_missing_command: command not found', result.stdout)
+        self.assertIn('status=127', result.stdout)
+        self.assertNotIn('✗ 127 ', result.stdout)
         self.assertEqual(result.stdout.count('✗ 1 '), 1, result.stdout)
         self.assertRegex(result.stdout, r'⏱ (?:[5-9]|[1-9][0-9]+)s ')
 

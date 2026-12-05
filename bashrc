@@ -132,7 +132,8 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
             local now=${EPOCHREALTIME:-$SECONDS.000000}
             local elapsed=$(( ${now/[.,]/} - _dotfiles_bobby_started ))
             unset _dotfiles_bobby_started
-            if (( code != 0 )); then PS1+="✗ $code "; fi
+            # Bash already reports missing commands with "command not found".
+            if (( code != 0 && code != 127 )); then PS1+="✗ $code "; fi
             if (( elapsed > 5000000 )); then PS1+="⏱ $((elapsed / 1000000))s "; fi
         }
         safe_append_preexec _dotfiles_bobby_start
