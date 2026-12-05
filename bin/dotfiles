@@ -4,11 +4,7 @@ set -euo pipefail
 script=$(realpath -- "${BASH_SOURCE[0]}")
 repo=$(dirname -- "$(dirname -- "$script")")
 
-bash_it_revision() {
-    local path=$1 root
-    root=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) && [[ "$path" -ef "$root" ]] &&
-        git -C "$path" rev-parse --verify HEAD
-}
+source "$repo/lib/status.bash"
 
 show_status() {
     local remote_check=${1-} active=${BASH_IT:-$HOME/.bash-it} pin installed branch remote ref tip
@@ -23,7 +19,7 @@ show_status() {
         tip=$(git -C "$repo" ls-remote --exit-code "$remote" "$ref")
         printf 'Remote %s %s at %s\n' "$remote" "$ref" "${tip%%[[:space:]]*}"
     fi
-    installed=$(bash_it_revision "$active" || :)
+    installed=$(checkout_revision "$active" || :)
     printf 'Bash-it at %s\n  pinned    %s\n  installed %s\n' "$active" "$pin" "${installed:-missing}"
     while read -r name target; do
         [[ -n "$name" ]] || continue
@@ -46,15 +42,66 @@ show_status() {
     fi
 }
 
+show_hosts() {
+    local inventory="${XDG_CONFIG_HOME:-$HOME/.config}/dotfiles/hosts"
+    local host here ref source summary rc commit installed pin changes stashes match bash_version
+    [[ -e $inventory ]] || inventory=$repo/dotfiles.hosts
+    here=$(hostname -s)
+    if [[ ${1-} == --remote ]]; then
+        source='origin/master (live)'
+        ref=$(git -C "$repo" ls-remote --exit-code origin refs/heads/master) || ref=
+        ref=${ref%%[[:space:]]*}
+    else
+        source='origin/master (cached)'
+        ref=$(git -C "$repo" rev-parse --verify refs/remotes/origin/master 2>/dev/null) || ref=
+    fi
+    printf 'Reference %s: %s\n' "$source" "${ref:-unavailable}"
+    local format='%-20s %-12s %-7s %-16s %7s %7s\n'
+    printf "$format" HOST DOTFILES REF BASH-IT CHANGES STASHES
+    while IFS= read -r host || [[ -n $host ]]; do
+        [[ -z $host || $host == \#* ]] && continue
+        if [[ ! $host =~ ^[[:alnum:]][[:alnum:]._-]*$ ]]; then
+            printf 'Invalid SSH alias in %s: %s\n' "$inventory" "$host" >&2
+            return 2
+        fi
+        rc=0
+        if [[ $host == "$here" ]]; then
+            summary=$(status_summary "$repo") || rc=$?
+        else
+            # Send the probe so a host can report its revision even before it gets this CLI.
+            summary=$({ cat "$repo/lib/status.bash"; printf '\nset -o pipefail\nstatus_summary\n'; } |
+                timeout 10s ssh -T -o BatchMode=yes -o ConnectTimeout=3 -- "$host" bash -s) || rc=$?
+        fi
+        if (( rc == 255 || rc == 124 )); then
+            printf '%-20s unreachable\n' "$host"
+            continue
+        fi
+        IFS=$'\t' read -r commit installed pin changes stashes <<< "${summary##*$'\n'}"
+        if (( rc != 0 )) || [[ ! $commit =~ ^[[:xdigit:]]{40,64}$ ||
+                ! $installed =~ ^(missing|[[:xdigit:]]{40,64})$ ||
+                ! $changes =~ ^[0-9]+$ || ! $stashes =~ ^[0-9]+$ ]]; then
+            printf '%-20s status unavailable\n' "$host"
+            continue
+        fi
+        match=-
+        if [[ -n $ref ]]; then
+            if [[ $commit == "$ref" ]]; then match=yes; else match=no; fi
+        fi
+        bash_version=${installed:0:12}
+        if [[ $installed != missing && $installed != "$pin" ]]; then bash_version+='!'; fi
+        printf "$format" "$host" "${commit:0:12}" "$match" "$bash_version" "$changes" "$stashes"
+    done < "$inventory"
+}
+
 update_dotfiles() {
     local before after old_bash new_bash pin
     before=$(git -C "$repo" rev-parse --short HEAD)
-    old_bash=$(bash_it_revision "$HOME/.bash-it" || :)
+    old_bash=$(checkout_revision "$HOME/.bash-it" || :)
     git -C "$repo" pull --ff-only
     "$repo/makesymlinks.sh" --shell-only
     after=$(git -C "$repo" rev-parse --short HEAD)
     read -r pin < "$repo/bash-it.version"
-    new_bash=$(bash_it_revision "$HOME/.bash-it")
+    new_bash=$(checkout_revision "$HOME/.bash-it")
     if [[ "$new_bash" != "$pin" ]]; then
         printf 'Expected Bash-it %s, found %s\n' "$pin" "$new_bash" >&2
         return 1
@@ -67,6 +114,11 @@ update_dotfiles() {
 }
 
 case "${1-}" in
+    hosts)
+        if [[ $# == 1 || ( $# == 2 && $2 == --remote ) ]]; then
+            show_hosts "${2-}"
+            exit
+        fi ;;
     update)
         if [[ $# == 1 ]]; then
             update_dotfiles
@@ -78,5 +130,5 @@ case "${1-}" in
             exit
         fi ;;
 esac
-echo 'Usage: dotfiles status [--remote] | dotfiles update' >&2
+echo 'Usage: dotfiles status [--remote] | dotfiles hosts [--remote] | dotfiles update' >&2
 exit 2

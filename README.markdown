@@ -56,6 +56,18 @@ The installer puts the `dotfiles` command in `~/.local/bin`. Run `dotfiles statu
 from any directory to see the branch, commit, working tree changes, Bash-it pin,
 installed revision and component links. Add `--remote` to query the upstream ref.
 
+`dotfiles hosts` shows the dotfiles commit, installed Bash-it revision, working
+tree change count and stash count for the four machines in `dotfiles.hosts`.
+An exclamation mark after the Bash-it revision means it differs from that host's
+pin. The REF column compares commits with the local cached `origin/master`.
+Use `dotfiles hosts --remote` to check GitHub once for the current reference.
+
+The current machine is checked locally. Other hosts use your existing SSH aliases
+and noninteractive authentication. An unreachable machine gets its own row.
+The read-only probe also works on older checkouts in `~/.dotfiles` or linked from
+`~/.local/bin/dotfiles`. To use different SSH aliases or a smaller list, put one
+per line in `~/.config/dotfiles/hosts` (or under `$XDG_CONFIG_HOME`).
+
 Use `./makesymlinks.sh --dry-run` to preview a full installation. Combine it
 with `--shell-only` in either order. The preview lists link changes, backup
 entries, the Git include and the Bash-it revision. An uncached pin is verified

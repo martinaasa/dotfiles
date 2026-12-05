@@ -21,6 +21,8 @@ class InstallerTests(unittest.TestCase):
         for name in ('makesymlinks.sh', 'bashrc', 'profile', 'shellenv', 'aliases'):
             shutil.copy2(ROOT / name, self.repo / name)
         shutil.copytree(ROOT / 'bin', self.repo / 'bin')
+        shutil.copytree(ROOT / 'lib', self.repo / 'lib')
+        shutil.copy2(ROOT / 'dotfiles.hosts', self.repo / 'dotfiles.hosts')
         self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / '.config'),
                         GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
         self.upstream = self.base / 'upstream'
@@ -93,6 +95,50 @@ class InstallerTests(unittest.TestCase):
         for expected in ('master', ' M shellenv', 'Remote origin refs/heads/master', self.new,
                          '16/16', 'Broken link:', 'host.bash'):
             self.assertIn(expected, output)
+
+    def test_hosts_includes_offline_and_older_checkouts(self):
+        self.init_dotfiles_git()
+        self.install()
+        (self.repo / '.git/info/exclude').write_text('bash-it/\n')
+        (self.repo / 'shellenv').write_text('# saved\n')
+        self.run_cmd(['git', '-C', str(self.repo), '-c', 'user.name=Test',
+                      '-c', 'user.email=test@example.invalid', 'stash', 'push'])
+        (self.repo / 'shellenv').write_text('# working change\n')
+        old_home = self.base / 'other home'
+        old_home.mkdir()
+        other = old_home / '.dotfiles'
+        self.run_cmd(['git', 'clone', str(self.repo), str(other)])
+        (other / 'bash-it.version').write_text(self.old + '\n')
+        self.run_cmd(['git', '-C', str(other), '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                      'commit', '-qam', 'other pin'])
+        (old_home / '.bash-it').symlink_to(self.upstream)
+        programs = self.base / 'tools'
+        programs.mkdir()
+        for name, body in {
+            'hostname': 'echo martin-pc',
+            'ssh': '''while [ "$1" != -- ]; do shift; done
+case "$2" in
+    martin-nuc) export HOME="$OLD_HOME"; exec bash -s ;;
+    microserver) exit 1 ;;
+    martin-zenbook) exit 255 ;;
+    *) exit 88 ;;
+esac''',
+        }.items():
+            path = programs / name
+            path.write_text('#!/bin/sh\n' + body + '\n')
+            path.chmod(0o700)
+        self.env.update(PATH=str(programs) + ':' + os.defpath, OLD_HOME=str(old_home))
+        cli = str(self.home / '.local/bin/dotfiles')
+        rows = self.run_cmd([cli, 'hosts', '--remote']).stdout.splitlines()
+        self.assertIn('origin/master (live)', rows[0])
+        self.assertEqual(rows[2].split()[2:], ['yes', self.new[:12], '1', '1'])
+        self.assertEqual(rows[3].split()[2:], ['no', self.new[:12] + '!', '0', '0'])
+        self.assertEqual(rows[4].split(), ['microserver', 'status', 'unavailable'])
+        self.assertEqual(rows[5].split(), ['martin-zenbook', 'unreachable'])
+        inventory = self.home / '.config/dotfiles/hosts'
+        inventory.parent.mkdir(parents=True)
+        inventory.write_text('# SSH aliases\nmartin-nuc\n')
+        self.assertEqual(len(self.run_cmd([cli, 'hosts']).stdout.splitlines()), 3)
 
     def test_dotfiles_update_reconciles_pin_after_pull(self):
         self.init_dotfiles_git()
