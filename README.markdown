@@ -39,7 +39,8 @@ for commands taking more than five seconds. Quick successful commands use the
 usual prompt. On laptops it also shows the system battery percentage, including
 while plugged in. Laptop detection uses the Linux chassis type, with an ACPI lid
 switch as a fallback when the chassis type is unknown. The clock comes first
-on desktops and whenever a laptop's battery level is unavailable.
+on desktops and whenever a laptop's battery level is unavailable. The hostname
+is purple in a local terminal and bold yellow in an SSH session.
 
 Keep host-specific Bash settings in `~/.bashrc.local` (loaded before Bash-it,
 so it can override `BASH_IT` and `BASH_IT_THEME`). Login-only settings belong in

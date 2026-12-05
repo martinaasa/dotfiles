@@ -348,6 +348,31 @@ esac''',
         self.assertRegex(result.stdout, r'⏱ (?:[5-9]|[1-9][0-9]+)s ')
 
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
+    def test_bobby_highlights_only_the_hostname_over_ssh(self):
+        self.use_clone_source(ROOT / 'bash-it')
+        shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
+        self.install()
+        command = r'''
+            . "$HOME/.bashrc"
+            __bobby_clock() { printf CLOCK; }
+            prompt_command
+            _dotfiles_bobby_result
+            original=$PS1
+            [[ $original == *"$purple\\h "* ]] || exit 1
+            for variable in SSH_TTY SSH_CONNECTION; do
+                printf -v "$variable" '%s' test
+                prompt_command
+                _dotfiles_bobby_result
+                [[ $PS1 == *"$bold_yellow\\h "* && ${PS1/"$bold_yellow\\h "/"$purple\\h "} == "$original" ]] || exit 2
+                unset "$variable"
+            done
+        '''
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', command], cwd=self.home,
+                                env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm'),
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_bobby_battery_on_laptops_only(self):
         self.use_clone_source(ROOT / 'bash-it')
         shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')

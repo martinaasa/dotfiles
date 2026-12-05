@@ -125,6 +125,9 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
             [[ $BASH_IT_THEME == bobby ]] || return 0
             # The upstream theme leaves a space before the clock when the battery is hidden.
             PS1=${PS1/#'\n '/'\n'}
+            if [[ -n ${SSH_CONNECTION:-${SSH_TTY:-}} ]]; then
+                PS1=${PS1/"$purple\\h "/"$bold_yellow\\h "}
+            fi
             [[ -n ${_dotfiles_bobby_started:-} ]] || return 0
             local now=${EPOCHREALTIME:-$SECONDS.000000}
             local elapsed=$(( ${now/[.,]/} - _dotfiles_bobby_started ))
