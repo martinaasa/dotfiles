@@ -34,7 +34,6 @@ print_info() {
      info "Font" font
     # info "Song" song
     info "Local IP" local_ip
-    info "Public IP" public_ip
     info "Users" users
     info "Install Date" install_date
 
@@ -289,7 +288,7 @@ gtk3="on"
 # Default: 'http://ident.me'
 # Values:  'url'
 # Flag:    --ip_host
-public_ip_host="http://ident.me"
+public_ip_host="https://ident.me"
 
 
 # Disk
@@ -312,6 +311,15 @@ public_ip_host="http://ident.me"
 #      'Disk (/): 74G / 118G (66%)'
 #
 disk_show=('/')
+while IFS= read -r mount; do
+    case "$mount" in
+        /mnt/*|/media/*|/run/media/*|/srv/*|/data|/data/*)
+            printf -v mount '%b' "$mount"  # findmnt --raw hex-escapes whitespace
+            disk_show+=("$mount")
+            ;;
+    esac
+done < <(findmnt --noheadings --raw --real --output TARGET)
+unset mount
 
 # Disk subtitle.
 # What to append to the Disk subtitle.

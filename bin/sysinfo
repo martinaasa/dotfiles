@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "$#:${1-}" in
+    0:|1:--public-ip) ;;
+    *) echo 'Usage: sysinfo [--public-ip]' >&2; exit 2 ;;
+esac
+
+if command -v fastfetch >/dev/null 2>&1; then
+    # The Disk module detects root, mounted data volumes and removable media on Linux.
+    fastfetch --config none --structure title:separator:os:host:kernel:uptime:packages:shell:display:de:wm:terminal:cpu:gpu:memory:disk:battery:localip
+elif command -v neofetch >/dev/null 2>&1; then
+    script=$(realpath -- "${BASH_SOURCE[0]}")
+    neofetch --config "$(dirname -- "$(dirname -- "$script")")/neofetch"
+else
+    echo 'Install Fastfetch or Neofetch to use sysinfo.' >&2
+    exit 1
+fi
+
+if [[ ${1-} == --public-ip ]]; then
+    public_ip=$(curl --fail --silent --show-error --max-time 5 https://api64.ipify.org)
+    printf 'Public IP: %s\n' "$public_ip"
+fi

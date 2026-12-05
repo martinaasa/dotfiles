@@ -94,17 +94,18 @@ When an XDG Git config already exists, the installer prepends the include there
 because Git reads it first. Previous dotfiles-managed `~/.gitconfig` symlinks
 are backed up and replaced by a host-owned configuration.
 
-Neofetch host settings
-----------------------
+System information
+------------------
 
-Disk display defaults to `/`. Put additional host settings in
-`~/.neofetch.local`, which is loaded after the shared configuration. For example:
+Run `sysinfo` to show the Ubuntu system overview with Fastfetch. Its disk module
+shows the root filesystem and mounted data volumes. On machines with Neofetch
+the command can use the bundled Neofetch profile as a fallback. Install either
+tool with your usual package manager. Use `sysinfo --public-ip` to add an HTTPS
+public-IP lookup with curl. The default profile shows the local address.
 
-```bash
-if command -v mountpoint >/dev/null 2>&1 && mountpoint -q /mnt/tank; then
-    disk_show+=(/mnt/tank)
-fi
-```
+The Neofetch profile also discovers mounts under `/mnt`, `/media`,
+`/run/media`, `/srv` and `/data`. Override `disk_show` in
+`~/.neofetch.local` for a host-specific list.
 
 The shell installer does not update system packages. Bash startup supports Bash 3.2+
 (including the absence of `GREP_COLOR`); the shared environment uses POSIX syntax.
