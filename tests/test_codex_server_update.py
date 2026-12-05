@@ -19,6 +19,17 @@ def page(*items, cursor=None):
 
 
 class ServerUpdateTests(unittest.TestCase):
+    def test_reads_version_from_desktop_originator_with_spaces(self):
+        for originator in ('codex_app_server_daemon', 'Codex Desktop'):
+            with self.subTest(originator=originator):
+                agent = f'{originator}/0.158.0 (Linux 6.8.0; x86_64) xterm (Codex Desktop; 26.1205.1)'
+                self.assertEqual(updater.app_server_version(agent), '0.158.0')
+
+    def test_defers_when_the_server_does_not_report_a_version(self):
+        for agent in (None, '', 'Codex Desktop', 'Codex Desktop/   '):
+            with self.subTest(agent=agent), self.assertRaisesRegex(updater.Deferred, 'did not report a version'):
+                updater.app_server_version(agent)
+
     def test_idle_audit_checks_work_and_fails_closed(self):
         idle = {'thread': {'status': {'type': 'idle'}}}
         active = {'thread': {'status': {'type': 'active', 'activeFlags': ['waitingOnApproval']}}}

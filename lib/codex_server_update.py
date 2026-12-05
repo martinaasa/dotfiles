@@ -121,6 +121,15 @@ def version(text):
     return tuple(map(int, text.split('.')))
 
 
+def app_server_version(user_agent):
+    # The originator can contain spaces, as in "Codex Desktop/0.174.0 ...".
+    if isinstance(user_agent, str):
+        fields = user_agent.partition('/')[2].split(maxsplit=1)
+        if fields:
+            return fields[0]
+    raise Deferred('the app-server did not report a version')
+
+
 def loaded_threads(server):
     result = server.request('thread/loaded/list', {})
     # With no page size, Codex returns all loaded threads in one reply.
@@ -174,16 +183,18 @@ def drain(path, expected_version, pending):
             with connection.makefile('rb') as reader:
                 server = AppServer(connection, reader)
                 response = server.request('initialize', {
-                    'clientInfo': {'name': 'dotfiles-codex-update', 'version': '1.0.0'},
+                    # The daemon probe name leaves the server's client identity alone.
+                    'clientInfo': {'name': 'codex_app_server_daemon', 'version': expected_version},
                     'capabilities': {'experimentalApi': True},
                 })
                 server.send({'method': 'initialized'})
-                current = response['userAgent'].split()[0].split('/', 1)[1]
-                if version(current) >= version(expected_version):
+                current = app_server_version(response.get('userAgent'))
+                current_version = version(current)
+                if current_version >= version(expected_version):
                     pending.unlink(missing_ok=True)
                     print(f'Codex app-server {current} is already current.')
                     return False
-                if version(current) < MINIMUM_DRAIN_VERSION:
+                if current_version < MINIMUM_DRAIN_VERSION:
                     raise Deferred(f'graceful draining is unverified for app-server {current}')
                 process = Path(f'/proc/{pid}')
                 arguments = (process / 'cmdline').read_bytes().split(b'\0')
@@ -270,7 +281,7 @@ def update(cli, expected_version, codex_home):
         try:
             if not drain(control, expected_version, pending):
                 return
-        except (OSError, RpcError, ValueError, KeyError, TypeError, IndexError) as error:
+        except (OSError, RpcError, ValueError, KeyError, TypeError) as error:
             raise Deferred(f'could not verify or drain the local app-server ({error})') from error
         install_while_stopped(cli)
         # The local SSH control socket works independently of the Remote Control relay.
@@ -285,9 +296,9 @@ def update(cli, expected_version, codex_home):
 if __name__ == '__main__':
     executable, cli_version, directory = sys.argv[1:]
     try:
-        if not cli_version.startswith('codex-cli '):
+        name, _, expected = cli_version.partition(' ')
+        if name != 'codex-cli':
             raise Deferred(f'unrecognized CLI version {cli_version!r}')
-        expected = cli_version.split()[1]
         version(expected)
         update(executable, expected, Path(directory))
     except Deferred as error:
