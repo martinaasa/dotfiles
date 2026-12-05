@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-case "$#:${1-}" in
-    0:|1:--if-installed) ;;
-    1:--help) echo 'Usage: codex-update [--if-installed]'; exit 0 ;;
-    *) echo 'Usage: codex-update [--if-installed]' >&2; exit 2 ;;
-esac
+if_installed=false
+with_server=false
+for option in "$@"; do
+    case $option in
+        --if-installed) if_installed=true ;;
+        --with-server) with_server=true ;;
+        --help) echo 'Usage: codex-update [--if-installed] [--with-server]'; exit 0 ;;
+        *) echo 'Usage: codex-update [--if-installed] [--with-server]' >&2; exit 2 ;;
+    esac
+done
 
 exec </dev/null
 export CI=1 CODEX_NON_INTERACTIVE=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -17,7 +22,7 @@ if ! type -P codex >/dev/null && type -P npm >/dev/null &&
     PATH+=":$prefix/bin"
 fi
 if ! cli=$(type -P codex); then
-    if [[ ${1-} == --if-installed ]]; then
+    if $if_installed; then
         echo 'Codex CLI missing from PATH, skipping update.'
         exit 0
     fi
@@ -43,4 +48,11 @@ else
     npm install --global @openai/codex@latest
 fi
 
-"$cli" --version
+version=$("$cli" --version)
+printf '%s\n' "$version"
+codex_home=${CODEX_HOME:-$HOME/.codex}
+if $with_server && [[ -S "$codex_home/app-server-control/app-server-control.sock" ||
+    -f "$codex_home/app-server-daemon/dotfiles-update-pending" ]]; then
+    script=$(realpath -- "${BASH_SOURCE[0]}")
+    exec python3 "${script%/*}/../lib/codex_server_update.py" "$cli" "$version" "$codex_home"
+fi

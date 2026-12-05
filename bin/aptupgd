@@ -54,5 +54,5 @@ fi
 
 if $full; then
     script=$(realpath -- "${BASH_SOURCE[0]}")
-    exec "${script%/*}/codex-update" --if-installed
+    exec "${script%/*}/codex-update" --if-installed --with-server
 fi

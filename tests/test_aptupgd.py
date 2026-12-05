@@ -2,6 +2,7 @@ from pathlib import Path
 import os
 import pty
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -128,3 +129,18 @@ esac
         run = self.invoke()
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn('skipping', run.stdout)
+
+    def test_routes_running_codex_server_to_maintenance_after_cli_update(self):
+        # A fake helper and actual socket verify the installed aptupgd path without touching Codex.
+        python = self.tools / 'python3'
+        python.write_text('#!/bin/sh\n'
+                          '[ "${1##*/}" = codex_server_update.py ] && [ "$3" = "codex-cli test" ] || exit 91\n'
+                          'echo "codex server" >> "$HOME/calls"\n')
+        python.chmod(0o700)
+        server_dir = self.home / '.codex/app-server-control'
+        server_dir.mkdir(parents=True)
+        with socket.socket(socket.AF_UNIX) as server:
+            server.bind(str(server_dir / 'app-server-control.sock'))
+            run = self.invoke()
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.log.read_text().splitlines()[-2:], ['codex update', 'codex server'])

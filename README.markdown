@@ -112,8 +112,8 @@ During a Bash-it reload, `~/.bashrc` reads the interactive settings.
 On Ubuntu, `chkup` lists upgradable APT packages, user and system Flatpak updates,
 and the reboot status. `aptupd` refreshes the APT index. `aptupg` installs APT
 and Flatpak upgrades. `aptupgd` refreshes the index first, runs those upgrades,
-cleans up unused Flatpaks and finally runs `codex-update --if-installed` as
-the invoking user. A failed step stops the command and returns an error.
+cleans up unused Flatpaks and finally runs `codex-update --if-installed --with-server`
+as the invoking user. A failed step stops the command and returns an error.
 `pkgfiles` lists files installed by a Debian package.
 
 For a headless maintenance job, run `"$HOME/.local/bin/aptupgd" --non-interactive`
@@ -156,6 +156,20 @@ The script also searches `~/.local/bin`, `~/bin`, a configured
 `CODEX_INSTALL_DIR` and the active npm global prefix. If a version manager
 such as nvm supplies Node, include its `bin` directory in the job's `PATH`.
 The owning user needs write access to the install location.
+
+Run `codex-update --with-server` to also bring a running Codex app-server on
+this host up to the installed CLI version. `aptupgd` uses this option. It
+checks loaded threads, queued prompts and background terminals over the local
+control socket. Busy servers and servers whose activity cannot be verified are
+skipped. A graceful drain lets work admitted during the check finish before the
+server exits. A later run resumes an interrupted update.
+
+The script uses the CLI package to repair an older server without a managed
+package. It pins the daemon to that CLI release, so future upgrades via
+`aptupgd` keep the two versions in step. It starts the local app-server for the
+desktop SSH connection and keeps the saved Remote Control preference. The
+desktop can lose contact briefly while the server restarts. This step requires
+Python 3.9 or later and Linux pidfds, included in Ubuntu 22.04 and newer.
 
 Persistent terminal sessions
 ----------------------------
