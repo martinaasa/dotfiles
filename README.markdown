@@ -129,6 +129,22 @@ The choice is stored in `$XDG_CONFIG_HOME/dotfiles/packages.conf` (normally
 versioned lists in `packages/` to change the desired software.
 The comparison reads the local package databases and does not install software.
 
+Codex CLI updates
+-----------------
+
+Run `codex-update` as the user who owns the installation. For cron, use
+`"$HOME/.local/bin/codex-update"`. It runs the CLI's `codex update` command
+with no input or terminal prompt and prints the installed version on success.
+Current releases select the updater for their installation method. For an
+older CLI installed globally with npm, the script verifies that the active
+executable belongs to that npm prefix before updating `@openai/codex@latest`.
+
+Jobs can use `--if-installed` to skip machines where Codex is absent.
+The script also searches `~/.local/bin`, `~/bin`, a configured
+`CODEX_INSTALL_DIR` and the active npm global prefix. If a version manager
+such as nvm supplies Node, include its `bin` directory in the job's `PATH`.
+The owning user needs write access to the install location.
+
 Persistent terminal sessions
 ----------------------------
 

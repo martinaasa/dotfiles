@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "$#:${1-}" in
+    0:|1:--if-installed) ;;
+    1:--help) echo 'Usage: codex-update [--if-installed]'; exit 0 ;;
+    *) echo 'Usage: codex-update [--if-installed]' >&2; exit 2 ;;
+esac
+
+exec </dev/null
+export CI=1 CODEX_NON_INTERACTIVE=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+
+# Cron may omit even a configured global npm prefix. Prefer the caller's PATH.
+export PATH="${PATH:-/usr/bin:/bin}:$HOME/.local/bin:$HOME/bin${CODEX_INSTALL_DIR:+:$CODEX_INSTALL_DIR}"
+if ! type -P codex >/dev/null && type -P npm >/dev/null &&
+    prefix=$(cd / && npm prefix --global 2>/dev/null) && [[ $prefix == /* ]]; then
+    PATH+=":$prefix/bin"
+fi
+if ! cli=$(type -P codex); then
+    if [[ ${1-} == --if-installed ]]; then
+        echo 'Codex CLI missing from PATH, skipping update.'
+        exit 0
+    fi
+    echo 'Codex CLI not found. Put its installation directory on PATH.' >&2
+    exit 127
+fi
+
+# Keep the launcher's path (for package-manager shims), even when PATH is relative.
+[[ $cli == /* ]] || cli="$PWD/$cli"
+cd /
+
+# Older CLIs may treat an unknown subcommand as a prompt. Inspect help first.
+if usage=$("$cli" --help) && grep -Eq '^  update([[:space:]]|$)' <<< "$usage"; then
+    "$cli" update
+else
+    # Upgrade legacy npm installs only when this npm owns the active executable.
+    if ! npm_root=$(npm root --global 2>/dev/null) ||
+        ! package=$(realpath -e -- "$npm_root/@openai/codex" 2>/dev/null) ||
+        [[ $(realpath -e -- "$cli") != "$package/"* ]]; then
+        echo 'This CLI has no usable update command. Update it with its original installer.' >&2
+        exit 1
+    fi
+    npm install --global @openai/codex@latest
+fi
+
+"$cli" --version
