@@ -65,7 +65,7 @@ nmap <leader>w :w!<cr>
 
 " :W sudo saves the file 
 " (useful for handling the permission-denied error)
-command W w !sudo tee % > /dev/null
+command! W write !sudo tee -- %:p:S > /dev/null
 
 
 """""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
@@ -233,7 +233,7 @@ map <C-h> <C-W>h
 map <C-l> <C-W>l
 
 " Close the current buffer
-map <leader>bd :Bclose<cr>:tabclose<cr>gT
+nnoremap <silent> <leader>bd :call <SID>BufcloseCloseIt(1)<CR>
 
 " Close all the buffers
 map <leader>ba :bufdo bd<cr>
@@ -408,24 +408,38 @@ function! HasPaste()
 endfunction
 
 " Don't close window, when deleting a buffer
-command! Bclose call <SID>BufcloseCloseIt()
-function! <SID>BufcloseCloseIt()
-   let l:currentBufNum = bufnr("%")
-   let l:alternateBufNum = bufnr("#")
+command! Bclose call <SID>BufcloseCloseIt(0)
+function! s:BufcloseCloseIt(close_tab) abort
+    let current = bufnr('%')
+    let discard = 0
+    if &modified
+        let name = empty(bufname(current)) ? '[No Name]' : bufname(current)
+        let choice = confirm('Save changes to ' . name . '?', "&Save\n&Discard\n&Cancel", 3)
+        if choice == 1
+            write
+            if &modified
+                return
+            endif
+        elseif choice == 2
+            let discard = 1
+        else
+            return
+        endif
+    endif
 
-   if buflisted(l:alternateBufNum)
-     buffer #
-   else
-     bnext
-   endif
-
-   if bufnr("%") == l:currentBufNum
-     new
-   endif
-
-   if buflisted(l:currentBufNum)
-     execute("bdelete! ".l:currentBufNum)
-   endif
+    if buflisted(bufnr('#')) && bufnr('#') != current
+        hide buffer #
+    else
+        hide bnext
+    endif
+    if bufnr('%') == current
+        hide enew
+    endif
+    execute (discard ? 'bdelete! ' : 'bdelete ') . current
+    if a:close_tab && tabpagenr('$') > 1
+        tabclose
+        normal! gT
+    endif
 endfunction
 
 " Make VIM remember position in file after reopen
