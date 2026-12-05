@@ -49,21 +49,27 @@ class PackageTests(unittest.TestCase):
     def test_package_commands(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
-            for name in ('sudo', 'apt', 'flatpak'):
+            for name in ('bash', 'realpath'):
+                (folder / name).symlink_to(shutil.which(name))
+            for name in ('aptupg', 'aptupgd'):
+                (folder / name).symlink_to(ROOT / 'bin' / name)
+            for name in ('sudo', 'apt', 'apt-get', 'flatpak'):
                 program = folder / name
-                body = 'exec "$@"' if name == 'sudo' else 'printf "%s %s\\n" "${0##*/}" "$*"'
+                body = ('if [ "$1" = -n ]; then shift; fi\nexec /usr/bin/env "$@"' if name == 'sudo'
+                        else 'printf "%s %s\\n" "${0##*/}" "$*"')
                 program.write_text('#!/bin/sh\n' + body + '\n')
                 program.chmod(0o700)
 
             def invoke(alias):
                 script = 'shopt -s expand_aliases\ncite() { :; }; about-alias() { :; }\nsource "$1"\n' + alias
                 return subprocess.check_output(['/bin/bash', '-c', script, 'test', str(ROOT / 'aliases')],
-                                               env=dict(PATH=work, HOME=work), text=True).splitlines()
+                                               env=dict(PATH=work, HOME=work), stdin=subprocess.DEVNULL,
+                                               text=True).splitlines()
 
             self.assertEqual(invoke('aptupd'), ['apt update'])
             self.assertEqual(invoke('aptupg'), ['apt dist-upgrade -V', 'apt autoremove',
                                                 'flatpak --user update -y', 'flatpak --system update -y'])
-            self.assertIn('flatpak --user uninstall --unused -y', invoke('aptupgd'))
+            self.assertIn('flatpak --user uninstall --unused -y --noninteractive', invoke('aptupgd'))
             status = invoke('chkup')
             for scope in ('user', 'system'):
                 self.assertIn('flatpak --' + scope + ' remote-ls --updates --columns=application,branch,version', status)

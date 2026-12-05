@@ -20,7 +20,7 @@ class InstallerTests(unittest.TestCase):
         self.repo.mkdir()
         for name in ('makesymlinks.sh', 'bashrc', 'profile', 'shellenv', 'aliases'):
             shutil.copy2(ROOT / name, self.repo / name)
-        shutil.copytree(ROOT / 'bin', self.repo / 'bin')
+        shutil.copytree(ROOT / 'bin', self.repo / 'bin', symlinks=True)
         shutil.copytree(ROOT / 'lib', self.repo / 'lib')
         shutil.copy2(ROOT / 'dotfiles.hosts', self.repo / 'dotfiles.hosts')
         self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / '.config'),
@@ -69,8 +69,8 @@ class InstallerTests(unittest.TestCase):
         self.install()
         for name in ('profile', 'shellenv', 'bashrc', 'bash-it'):
             self.assertEqual((self.home / ('.' + name)).resolve(), self.repo / name)
-        for tool in ('dotfiles', 'sysinfo', 'tat', 'codex-update'):
-            self.assertEqual((self.home / '.local/bin' / tool).resolve(), self.repo / 'bin' / tool)
+        for tool in ('dotfiles', 'sysinfo', 'tat', 'codex-update', 'aptupg', 'aptupgd'):
+            self.assertEqual((self.home / '.local/bin' / tool).resolve(), (self.repo / 'bin' / tool).resolve())
         self.install()
         self.assertFalse((self.home / '.dotfiles_old').exists())
 

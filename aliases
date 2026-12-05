@@ -24,16 +24,6 @@ _dotfiles_check_updates() {
     return "$result"
 }
 
-_dotfiles_upgrade_packages() {
-    sudo apt dist-upgrade -V && sudo apt autoremove || return
-    if command -v flatpak >/dev/null 2>&1; then
-        flatpak --user update -y && sudo flatpak --system update -y || return
-        if [[ ${1-} == --clean ]]; then
-            flatpak --user uninstall --unused -y && sudo flatpak --system uninstall --unused -y
-        fi
-    fi
-}
-
 function _set_pkg_aliases()
 {
     if command -v apt >/dev/null 2>&1; then
@@ -43,8 +33,9 @@ function _set_pkg_aliases()
         alias aptrm='sudo apt remove'
         alias aptpurge='sudo apt remove --purge'
         alias aptupd='sudo apt update'
-        alias aptupg='_dotfiles_upgrade_packages'
-        alias aptupgd='sudo apt update && _dotfiles_upgrade_packages --clean'
+        # Prefer our installed commands even when Bash-it's optional apt aliases are enabled.
+        alias aptupg='command aptupg'
+        alias aptupgd='command aptupgd'
         alias chkup='_dotfiles_check_updates'
         alias chkboot='if [ -r /run/reboot-required ]; then cat /run/reboot-required; fi'
         if command -v dpkg >/dev/null 2>&1; then

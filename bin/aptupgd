@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# aptupg and aptupgd share the upgrade steps. The full command also refreshes,
+# cleans up unused Flatpaks and updates the invoking user's Codex installation.
+full=false
+headless=false
+if [[ ${0##*/} == aptupgd ]]; then
+    full=true
+    if [[ ! -t 0 ]]; then headless=true; fi
+fi
+clean=$full
+for option in "$@"; do
+    case $option in
+        --non-interactive) headless=true ;;
+        --clean) clean=true ;;
+        --help) echo "Usage: ${0##*/} [--non-interactive] [--clean]"; exit 0 ;;
+        *) echo "Unknown option: $option" >&2; exit 2 ;;
+    esac
+done
+
+as_root=()
+if (( EUID != 0 )); then as_root=(sudo); fi
+apt_command=(apt)
+apt_options=()
+flatpak_options=(-y)
+if $headless; then
+    exec </dev/null
+    export DEBIAN_FRONTEND=noninteractive
+    apt_command=(apt-get)
+    if (( EUID != 0 )); then
+        as_root+=(-n)
+        # Pass the frontend through sudo's environment reset.
+        apt_command=(DEBIAN_FRONTEND=noninteractive apt-get)
+    fi
+    apt_options=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+    flatpak_options+=(--noninteractive)
+fi
+
+if $full; then
+    "${as_root[@]}" "${apt_command[@]}" update
+fi
+"${as_root[@]}" "${apt_command[@]}" dist-upgrade -V "${apt_options[@]}"
+"${as_root[@]}" "${apt_command[@]}" autoremove "${apt_options[@]}"
+
+if command -v flatpak >/dev/null; then
+    flatpak --user update "${flatpak_options[@]}"
+    "${as_root[@]}" flatpak --system update "${flatpak_options[@]}"
+    if $clean; then
+        flatpak --user uninstall --unused "${flatpak_options[@]}"
+        "${as_root[@]}" flatpak --system uninstall --unused "${flatpak_options[@]}"
+    fi
+fi
+
+if $full; then
+    script=$(realpath -- "${BASH_SOURCE[0]}")
+    exec "${script%/*}/codex-update" --if-installed
+fi

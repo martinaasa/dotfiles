@@ -109,8 +109,18 @@ During a Bash-it reload, `~/.bashrc` reads the interactive settings.
 
 On Ubuntu, `chkup` lists upgradable APT packages, user and system Flatpak updates,
 and the reboot status. `aptupd` refreshes the APT index. `aptupg` installs APT
-and Flatpak upgrades. `aptupgd` also refreshes the index first and cleans up
-unused Flatpaks. `pkgfiles` lists files installed by a Debian package.
+and Flatpak upgrades. `aptupgd` refreshes the index first, runs those upgrades,
+cleans up unused Flatpaks and finally runs `codex-update --if-installed` as
+the invoking user. A failed step stops the command and returns an error.
+`pkgfiles` lists files installed by a Debian package.
+
+For a headless maintenance job, run `"$HOME/.local/bin/aptupgd" --non-interactive`
+as your normal user. The full command also selects this mode automatically when
+standard input is not a terminal. It uses `apt-get -y` with dpkg's default
+configuration-file decision (keeping the local file when a decision is needed),
+noninteractive Flatpak updates and `sudo -n` for system operations.
+The job needs existing noninteractive sudo authorization or runs as root for
+root's own installation. Interactive runs retain APT's usual confirmations.
 
 `dotfiles packages diff` lists desired APT packages and Flatpak apps missing
 on this machine. A Flatpak in either the user or system installation counts.
