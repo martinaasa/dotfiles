@@ -1,0 +1,8 @@
+apt bash-completion
+apt curl
+apt fzf
+apt git
+apt openssh-client
+apt ripgrep
+apt tmux
+apt vim

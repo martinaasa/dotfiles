@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -7,6 +8,44 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PackageTests(unittest.TestCase):
+    def test_persistent_profiles_and_package_diff(self):
+        with tempfile.TemporaryDirectory() as work:
+            base = Path(work)
+            tools = base / 'bin'
+            tools.mkdir()
+            for name in ('bash', 'realpath', 'dirname', 'awk', 'grep', 'git', 'mkdir'):
+                (tools / name).symlink_to(shutil.which(name))
+            dpkg = tools / 'dpkg-query'
+            dpkg.write_text("#!/bin/sh\nprintf 'installed\\tgit\\nconfig-files\\tripgrep\\ninstalled\\tbtop\\n'\n")
+            dpkg.chmod(0o700)
+            env = dict(PATH=str(tools), HOME=work, XDG_CONFIG_HOME=str(base / 'xdg'), SSH_CONNECTION='test')
+
+            def packages(*args, check=True):
+                return subprocess.run([ROOT / 'bin/dotfiles', 'packages', *args], cwd=base,
+                                      env=env, text=True, capture_output=True, check=check)
+
+            self.assertEqual(packages('profile').stdout.strip(), 'base')
+            common = packages('diff').stdout
+            self.assertIn('Missing apt ripgrep\n', common)
+            self.assertNotIn('Missing apt git\n', common)
+            self.assertNotIn('flatpak', common)
+            self.assertFalse((base / 'xdg').exists())
+            packages('profile', 'server')
+            server = packages('diff').stdout
+            self.assertIn('Missing apt openssh-server\n', server)
+            self.assertNotIn('Missing apt btop\n', server)
+            self.assertNotIn('flatpak', server)
+            packages('profile', 'workstation')
+            self.assertIn('Missing flatpak org.gnome.meld\n', packages('diff').stdout)
+            flatpak = tools / 'flatpak'
+            flatpak.write_text('#!/bin/sh\n[ "$*" = "list --app --columns=application" ] || exit 3\necho org.gnome.meld\n')
+            flatpak.chmod(0o700)
+            self.assertNotIn('Missing flatpak org.gnome.meld\n', packages('diff').stdout)
+            self.assertNotEqual(packages('profile', 'unknown', check=False).returncode, 0)
+            self.assertEqual(packages('profile').stdout.strip(), 'workstation')
+            flatpak.write_text('#!/bin/sh\nexit 1\n')
+            self.assertNotEqual(packages('diff', check=False).returncode, 0)
+
     def test_package_commands(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

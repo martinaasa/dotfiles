@@ -106,6 +106,23 @@ and the reboot status. `aptupd` refreshes the APT index. `aptupg` installs APT
 and Flatpak upgrades. `aptupgd` also refreshes the index first and cleans up
 unused Flatpaks. `pkgfiles` lists files installed by a Debian package.
 
+`dotfiles packages diff` lists desired APT packages and Flatpak apps missing
+on this machine. A Flatpak in either the user or system installation counts.
+The common `base` profile includes Bash completion, curl, fzf, Git, the SSH
+client, ripgrep, tmux and Vim. Choose an additional role once per machine:
+
+```bash
+dotfiles packages profile workstation   # Flatpak and the Meld graphical diff tool
+dotfiles packages profile server        # btop and the OpenSSH server
+```
+
+With no saved role the command checks `base`. Use `dotfiles packages profile`
+to see the role or `dotfiles packages profile base` to return to the common list.
+The choice is stored in `$XDG_CONFIG_HOME/dotfiles/packages.conf` (normally
+`~/.config/dotfiles/packages.conf`) and also applies over SSH. Edit the
+versioned lists in `packages/` to change the desired software.
+The comparison reads the local package databases and does not install software.
+
 Vim project search
 ------------------
 

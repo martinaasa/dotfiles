@@ -1,0 +1,2 @@
+apt flatpak
+flatpak org.gnome.meld

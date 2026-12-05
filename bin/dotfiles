@@ -114,6 +114,11 @@ update_dotfiles() {
 }
 
 case "${1-}" in
+    packages)
+        shift
+        source "$repo/lib/packages.bash"
+        packages "$@"
+        exit ;;
     hosts)
         if [[ $# == 1 || ( $# == 2 && $2 == --remote ) ]]; then
             show_hosts "${2-}"
@@ -130,5 +135,5 @@ case "${1-}" in
             exit
         fi ;;
 esac
-echo 'Usage: dotfiles status [--remote] | dotfiles hosts [--remote] | dotfiles update' >&2
+echo 'Usage: dotfiles status [--remote] | hosts [--remote] | update | packages {diff|profile}' >&2
 exit 2
