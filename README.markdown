@@ -76,10 +76,10 @@ links and preserves host-added components. Tracked local changes stop the
 upgrade. Review the backed-up profile for settings to move to `~/.profile.local`.
 During a Bash-it reload, `~/.bashrc` reads the interactive settings.
 
-Package aliases use APT on systems with `apt`. The update aliases also update
-Flatpak packages when `flatpak` is installed. `pkgfiles` uses `dpkg` when
-available. `chkup` requires the executable `apt-check` helper, and `chkboot`
-reads the reboot marker when present.
+On Ubuntu, `chkup` lists upgradable APT packages, user and system Flatpak updates,
+and the reboot status. `aptupd` refreshes the APT index. `aptupg` installs APT
+and Flatpak upgrades. `aptupgd` also refreshes the index first and cleans up
+unused Flatpaks. `pkgfiles` lists files installed by a Debian package.
 
 Neofetch host settings
 ----------------------

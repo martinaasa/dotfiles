@@ -5,36 +5,52 @@
 cite 'about-alias'
 about-alias 'Custom aliases'
 
-# APT aliases with optional Flatpak updates
+# Ubuntu package maintenance
+_dotfiles_check_updates() {
+    local scope result=0
+    printf 'APT updates\n'
+    apt -o APT::Cmd::Disable-Script-Warning=1 list --upgradable || result=1
+    if command -v flatpak >/dev/null 2>&1; then
+        for scope in user system; do
+            printf '\nFlatpak updates (%s)\n' "$scope"
+            flatpak "--$scope" remote-ls --updates --columns=application,branch,version || result=1
+        done
+    fi
+    if [[ -e /run/reboot-required ]]; then
+        printf '\nReboot required\n'
+    else
+        printf '\nNo reboot pending\n'
+    fi
+    return "$result"
+}
+
+_dotfiles_upgrade_packages() {
+    sudo apt dist-upgrade -V && sudo apt autoremove || return
+    if command -v flatpak >/dev/null 2>&1; then
+        flatpak --user update -y && sudo flatpak --system update -y || return
+        if [[ ${1-} == --clean ]]; then
+            flatpak --user uninstall --unused -y && sudo flatpak --system uninstall --unused -y
+        fi
+    fi
+}
+
 function _set_pkg_aliases()
 {
-	if [ -x "$(command -v apt)" ]; then
-		alias apts='apt-cache search'
-		alias aptshow='apt-cache show'
-		alias aptinst='sudo apt install -V'
-
-		if [ -x "$(command -v flatpak)" ]; then
-			alias aptupd='sudo apt update && sudo flatpak update -y'
-			alias aptupg='sudo apt dist-upgrade -V && sudo apt autoremove && sudo flatpak update -y'
-			alias aptupgd='sudo apt update && sudo apt dist-upgrade -V && sudo apt autoremove && sudo flatpak update -y && flatpak uninstall --unused -y'
-		else
-			alias aptupd='sudo apt update'
-			alias aptupg='sudo apt dist-upgrade -V && sudo apt autoremove'
-			alias aptupgd='sudo apt update && sudo apt dist-upgrade -V && sudo apt autoremove'
-		fi
-
-		alias aptrm='sudo apt remove'
-		alias aptpurge='sudo apt remove --purge'
-
-		if [ -x /usr/lib/update-notifier/apt-check ]; then
-			alias chkup='/usr/lib/update-notifier/apt-check -p --human-readable'
-		fi
-		alias chkboot='if [ -r /var/run/reboot-required ]; then cat /var/run/reboot-required; fi'
-
-		if command -v dpkg >/dev/null 2>&1; then
-			alias pkgfiles='dpkg --listfiles'
-		fi
-	fi
+    if command -v apt >/dev/null 2>&1; then
+        alias apts='apt-cache search'
+        alias aptshow='apt-cache show'
+        alias aptinst='sudo apt install -V'
+        alias aptrm='sudo apt remove'
+        alias aptpurge='sudo apt remove --purge'
+        alias aptupd='sudo apt update'
+        alias aptupg='_dotfiles_upgrade_packages'
+        alias aptupgd='sudo apt update && _dotfiles_upgrade_packages --clean'
+        alias chkup='_dotfiles_check_updates'
+        alias chkboot='if [ -r /run/reboot-required ]; then cat /run/reboot-required; fi'
+        if command -v dpkg >/dev/null 2>&1; then
+            alias pkgfiles='dpkg --listfiles'
+        fi
+    fi
 }
 
 # neofetch alias
