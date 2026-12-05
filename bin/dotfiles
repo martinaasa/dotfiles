@@ -46,12 +46,37 @@ show_status() {
     fi
 }
 
+update_dotfiles() {
+    local before after old_bash new_bash pin
+    before=$(git -C "$repo" rev-parse --short HEAD)
+    old_bash=$(bash_it_revision "$HOME/.bash-it" || :)
+    git -C "$repo" pull --ff-only
+    "$repo/makesymlinks.sh" --shell-only
+    after=$(git -C "$repo" rev-parse --short HEAD)
+    read -r pin < "$repo/bash-it.version"
+    new_bash=$(bash_it_revision "$HOME/.bash-it")
+    if [[ "$new_bash" != "$pin" ]]; then
+        printf 'Expected Bash-it %s, found %s\n' "$pin" "$new_bash" >&2
+        return 1
+    fi
+    printf 'Dotfiles %s -> %s\nBash-it %s -> %s\n' "$before" "$after" "${old_bash:-missing}" "$new_bash"
+    printf 'Open a new Bash shell to load the installed configuration.\n'
+    if [[ -n "${BASH_IT:-}" && ! "$BASH_IT" -ef "$HOME/.bash-it" ]]; then
+        printf 'This shell has a BASH_IT override: %s\n' "$BASH_IT"
+    fi
+}
+
 case "${1-}" in
+    update)
+        if [[ $# == 1 ]]; then
+            update_dotfiles
+            exit
+        fi ;;
     status)
         if [[ $# == 1 || ( $# == 2 && $2 == --remote ) ]]; then
             show_status "${2-}"
             exit
         fi ;;
 esac
-echo 'Usage: dotfiles status [--remote]' >&2
+echo 'Usage: dotfiles status [--remote] | dotfiles update' >&2
 exit 2

@@ -94,6 +94,24 @@ class InstallerTests(unittest.TestCase):
                          '16/16', 'Broken link:', 'host.bash'):
             self.assertIn(expected, output)
 
+    def test_dotfiles_update_reconciles_pin_after_pull(self):
+        self.init_dotfiles_git()
+        self.install()
+        command = str(self.home / '.local/bin/dotfiles')
+        checkout = self.home / '.bash-it'
+        self.run_cmd(['git', '-C', str(checkout), 'checkout', '--detach', self.old])
+        output = self.run_cmd([command, 'update']).stdout
+        self.assertIn(self.old + ' -> ' + self.new, output)
+        self.assertEqual(self.run_cmd(['git', '-C', str(checkout), 'rev-parse', 'HEAD']).stdout.strip(), self.new)
+        publisher = self.base / 'publisher'
+        self.run_cmd(['git', 'clone', str(self.base / 'dotfiles.git'), str(publisher)])
+        (publisher / 'bash-it.version').write_text(self.old + '\n')
+        prefix = ['git', '-C', str(publisher)]
+        self.run_cmd(prefix + ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                               'commit', '-qam', 'change pin'])
+        self.run_cmd(prefix + ['push'])
+        self.assertIn(self.new + ' -> ' + self.old, self.run_cmd([command, 'update']).stdout)
+
     def test_upgrade_preserves_custom_and_profile_backup(self):
         manifest = self.repo / 'bash-it.enabled'
         pin = self.repo / 'bash-it.version'

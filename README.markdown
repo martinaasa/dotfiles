@@ -65,8 +65,9 @@ completion loads after the alias groups and replaces the old
 `alias-completion` plugin. Bash-it also loads this repository's `aliases`
 through its `aliases/custom.aliases.bash` hook.
 
-To upgrade an existing installation, update your dotfiles checkout, run
-`./makesymlinks.sh --shell-only` and open a new Bash shell. From the checkout,
+Run `dotfiles update` from any directory to fast-forward the dotfiles checkout
+and run the shell installer. The installer also reconciles Bash-it when Git is
+already up to date. Open a new Bash shell to load the changes. From the checkout,
 `git -C "$HOME/.bash-it" rev-parse HEAD` should match `cat bash-it.version`.
 The installer checks the manifest against the target commit before switching.
 It backs up the old Bash-it checkout, including ignored custom files, under
