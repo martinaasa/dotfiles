@@ -1,0 +1,27 @@
+name: Dotfiles tests
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Fetch the pinned Bash-it release
+        run: |
+          pin=$(<bash-it.version)
+          git init --quiet bash-it
+          git -C bash-it fetch --depth=1 --no-tags https://github.com/Bash-it/bash-it.git "$pin"
+          git -C bash-it checkout --quiet --detach FETCH_HEAD
+          test "$(git -C bash-it rev-parse HEAD)" = "$pin"
+
+      - name: Run installer, shell and Vim tests
+        run: |
+          command -v vim
+          python3 -m unittest discover -s tests -v

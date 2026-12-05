@@ -21,8 +21,8 @@ class InstallerTests(unittest.TestCase):
         for name in ('makesymlinks.sh', 'bashrc', 'profile', 'shellenv', 'aliases'):
             shutil.copy2(ROOT / name, self.repo / name)
         shutil.copytree(ROOT / 'bin', self.repo / 'bin')
-        self.env = dict(os.environ, HOME=str(self.home), GIT_CONFIG_NOSYSTEM='1',
-                        GIT_CONFIG_GLOBAL=os.devnull)
+        self.env = dict(os.environ, HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / '.config'),
+                        GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
         self.upstream = self.base / 'upstream'
         self.upstream.mkdir()
         self.git('init', '-q')
@@ -193,7 +193,6 @@ class InstallerTests(unittest.TestCase):
         xdg = self.home / '.config/git/config'
         xdg.parent.mkdir(parents=True)
         xdg.write_text('[user]\n name = Local Name\n')
-        self.env['XDG_CONFIG_HOME'] = str(self.home / '.config')
         self.full_install()
         self.assertFalse((self.home / '.gitconfig').is_symlink())
         self.assertEqual(xdg.read_text().count('~/.gitconfig.shared'), 1)

@@ -116,7 +116,12 @@ The Neofetch profile also discovers mounts under `/mnt`, `/media`,
 The shell installer does not update system packages. Bash startup supports Bash 3.2+
 (including the absence of `GREP_COLOR`); the shared environment uses POSIX syntax.
 
-Installer regression tests run offline with local Git fixtures:
+Tests
+-----
+
+GitHub Actions runs the suite on Ubuntu 24.04 on every push and pull request.
+It fetches the exact commit in `bash-it.version` for the interactive Bash tests.
+To run the suite locally with offline Git fixtures, use
 
 ```bash
 python3 -m unittest discover -s tests -v
