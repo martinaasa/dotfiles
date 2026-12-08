@@ -384,6 +384,7 @@ esac''',
             'unset EPOCHREALTIME; EPOCHREALTIME=10000.000000; _dotfiles_bobby_started=$(((10000 - 21) * 1000000))',
             '_dotfiles_bobby_started=$(((10000 - 61) * 1000000))',
             '_dotfiles_bobby_started=$(((10000 - 3723) * 1000000))',
+            '_dotfiles_bobby_started=$(((10000 - 16) * 1000000)); (exit 42)',
             'exit 0',
         ]
         result = subprocess.run(['script', '-qefc', 'bash --noprofile -i', '/dev/null'],
@@ -398,7 +399,9 @@ esac''',
         prompt = re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', result.stdout)
         for duration in (r'(?:[5-9]|[1-5]\d)s', '21s', '1m 1s', '1h 2m 3s'):
             self.assertRegex(prompt, rf'⌚  ⏱ {duration}  \S+ in [^\n]+\n+[^\n]*→ ')
-        self.assertNotRegex(prompt, r'→ ⏱')
+        self.assertRegex(prompt, r'⌚  ✗ 1  \S+ in [^\n]+\n+[^\n]*→ ')
+        self.assertRegex(prompt, r'⌚  ✗ 42  ⏱ 16s  \S+ in [^\n]+\n+[^\n]*→ ')
+        self.assertNotRegex(prompt, r'→ [✗⏱]')
 
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_bobby_highlights_only_the_hostname_over_ssh(self):

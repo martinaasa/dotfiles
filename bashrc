@@ -134,15 +134,18 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
             local now=${EPOCHREALTIME:-$SECONDS.000000}
             local elapsed=$(( ${now/[.,]/} - _dotfiles_bobby_started ))
             unset _dotfiles_bobby_started
+            local details=
             # Bash already reports missing commands with "command not found".
-            if (( code != 0 && code != 127 )); then PS1+="✗ $code "; fi
+            if (( code != 0 && code != 127 )); then details+="✗ $code  "; fi
             if (( elapsed > 5000000 )); then
                 local seconds=$((elapsed / 1000000))
-                local duration='⏱ '
-                if (( seconds >= 3600 )); then duration+="$((seconds / 3600))h "; fi
-                if (( seconds >= 60 )); then duration+="$((seconds / 60 % 60))m "; fi
-                duration+="$((seconds % 60))s"
-                PS1=${PS1/" $hostname_prompt"/" $reset_color$duration  $hostname_prompt"}
+                details+='⏱ '
+                if (( seconds >= 3600 )); then details+="$((seconds / 3600))h "; fi
+                if (( seconds >= 60 )); then details+="$((seconds / 60 % 60))m "; fi
+                details+="$((seconds % 60))s  "
+            fi
+            if [[ -n $details ]]; then
+                PS1=${PS1/" $hostname_prompt"/" $reset_color$details$hostname_prompt"}
             fi
         }
         safe_append_preexec _dotfiles_bobby_start
