@@ -91,8 +91,14 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
     . "$BASH_IT/bash_it.sh"
     if [[ -n ${SSH_CONNECTION:-${SSH_TTY:-}} ]] && declare -F preexec_xterm_title >/dev/null; then
         _dotfiles_ssh_title() {
-            local host=${SHORT_HOSTNAME:-${HOSTNAME%%.*}}
-            printf '\033]0;%s: %s\007' "${host//[[:cntrl:]]/}" "${1//[[:cntrl:]]/}"
+            local host=${SHORT_HOSTNAME:-${HOSTNAME%%.*}} marker=
+            case ${HOSTNAME%%.*} in
+                martin-nuc)     marker='🔵 ' ;;
+                microserver)    marker='🟠 ' ;;
+                martin-pc)      marker='🟢 ' ;;
+                martin-zenbook) marker='🟣 ' ;;
+            esac
+            printf '\033]0;%s%s: %s\007' "$marker" "${host//[[:cntrl:]]/}" "${1//[[:cntrl:]]/}"
         }
         precmd_xterm_title() {
             local dir=$PWD

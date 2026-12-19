@@ -422,11 +422,35 @@ sys.exit(42)
         self.assertEqual(result.returncode, 0, result.stderr)
         titles = re.findall(r'\x1b\]0;([^\x07]*)\x07', result.stdout)
         self.assertEqual(titles, [
-            'microserver: ~', 'microserver: cd', 'microserver: ~/my projects',
-            'microserver: sleep', 'microserver: ~/my projects',
-            'microserver: false', 'microserver: ~/my projects', 'microserver: exit',
+            '🟠 microserver: ~', '🟠 microserver: cd', '🟠 microserver: ~/my projects',
+            '🟠 microserver: sleep', '🟠 microserver: ~/my projects',
+            '🟠 microserver: false', '🟠 microserver: ~/my projects', '🟠 microserver: exit',
         ])
         self.assertEqual(re.findall(r'hook=(\d+)', result.stdout), ['0', '0', '0', '1'])
+
+    @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
+    def test_ssh_title_marker_depends_only_on_remote_hostname(self):
+        self.use_clone_source(ROOT / 'bash-it')
+        shutil.copy2(ROOT / 'bash-it.version', self.repo / 'bash-it.version')
+        self.install()
+        command = '''
+            for HOSTNAME in martin-nuc.home.arpa microserver martin-pc martin-zenbook other; do
+                precmd_xterm_title
+            done
+            SSH_CONNECTION="192.0.2.3 5000 192.0.2.2 22"
+            HOSTNAME=martin-nuc
+            SHORT_HOSTNAME=nuc
+            precmd_xterm_title
+        '''
+        result = subprocess.run(['bash', '--noprofile', '-ic', command], cwd=self.home,
+                                env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm',
+                                         HISTFILE=os.devnull, SSH_CONNECTION='192.0.2.1 1234 192.0.2.2 22'),
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(re.findall(r'\x1b\]0;([^\x07]*)\x07', result.stdout), [
+            '🔵 martin-nuc: ~', '🟠 microserver: ~', '🟢 martin-pc: ~', '🟣 martin-zenbook: ~',
+            'other: ~', '🔵 nuc: ~',
+        ])
 
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_bobby_prompt_in_a_terminal(self):

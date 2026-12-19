@@ -45,10 +45,13 @@ on desktops and whenever a laptop's battery level is unavailable. The hostname
 is purple in a local terminal and bold yellow in an SSH session.
 
 Over SSH, the Bash-it xterm plugin shows the remote host and current directory
-in the terminal tab, for example `microserver: ~/projects`. While a command
-runs, its name replaces the directory, for example `microserver: sleep`.
-Arguments are omitted. Run `dotfiles update` on the remote host and reconnect
-to pick up the change.
+in the terminal tab, for example `🟠 microserver: ~/projects`. While a command
+runs, its name replaces the directory, for example `🟠 microserver: sleep`.
+Arguments are omitted. The remote host chooses its marker by short hostname
+so it stays the same across clients and SSH aliases. The mapping in
+`_dotfiles_ssh_title` is 🔵 martin-nuc, 🟠 microserver, 🟢 martin-pc and
+🟣 martin-zenbook. Other hosts have no marker. Run `dotfiles update` on the
+remote host and reconnect to pick up the change.
 
 In a new local Ptyxis tab, `ssh host` keeps Bash as the foreground process
 group leader so Ptyxis leaves the remote title alone. This can suppress the
