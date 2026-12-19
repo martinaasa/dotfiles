@@ -114,6 +114,22 @@ update_dotfiles() {
 }
 
 case "${1-}" in
+    locale)
+        shift
+        case "$#:${1-}:${2-}" in
+            1:diff:|1:apply:|2:apply:--dry-run)
+                source "$repo/lib/packages.bash"
+                profile=$(packages profile)
+                exec python3 -IB "$repo/lib/locale_settings.py" "$profile" "$@" ;;
+            *)
+                echo 'Usage: dotfiles locale diff | dotfiles locale apply [--dry-run]
+Use the profile shown by dotfiles packages profile on Ubuntu 26.04 LTS.
+diff and apply --dry-run show differences without sudo. Run apply as
+your login user to install missing dependencies, configure and verify
+system settings and, for workstation, GNOME. Sign in again afterwards.'
+                if [[ $# == 1 && $1 == --help ]]; then exit 0; fi
+                exit 2 ;;
+        esac ;;
     packages)
         shift
         source "$repo/lib/packages.bash"
@@ -135,5 +151,5 @@ case "${1-}" in
             exit
         fi ;;
 esac
-echo 'Usage: dotfiles status [--remote] | hosts [--remote] | update | packages {diff|profile}' >&2
+echo 'Usage: dotfiles status [--remote] | hosts [--remote] | update | packages {diff|profile} | locale {diff|apply [--dry-run]}' >&2
 exit 2

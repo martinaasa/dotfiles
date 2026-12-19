@@ -156,6 +156,61 @@ The choice is stored in `$XDG_CONFIG_HOME/dotfiles/packages.conf` (normally
 versioned lists in `packages/` to change the desired software.
 The comparison reads the local package databases and does not install software.
 
+Locale and regional settings on Ubuntu 26.04 LTS
+--------------------------------------------------
+
+The installer links `dotfiles` into `~/.local/bin`. Open a new login shell if
+that directory is missing from PATH. Neither installation nor `dotfiles update`
+applies locale changes. Run these commands as your normal user with Python 3
+available. Choose the existing package profile above first (`base` by default).
+
+```bash
+dotfiles packages profile
+dotfiles locale diff
+dotfiles locale apply --dry-run
+dotfiles locale apply
+dotfiles locale diff
+```
+
+The first two locale commands show differences without sudo. Apply installs
+only missing dependencies with APT, makes the listed changes and checks the
+result again. It uses sudo for system changes only. A successful comparison
+can list differences. An incomplete check, an unsupported OS or a failed
+apply returns a nonzero status. Rerunning apply on a matching machine makes
+no changes.
+
+The policy lives at the top of `lib/locale_settings.py`. All profiles use
+`locale-gen` and `update-locale` for British English (`LANG` and `LC_MESSAGES`
+set to `en_GB.UTF-8`, `LANGUAGE=en_GB:en`) and Swedish (`sv_SE.UTF-8`) for
+all other categories, including collation, dates, currency, numbers, metric
+units and A4 paper. `LC_ALL` is removed from `/etc/locale.conf`. Ubuntu's
+`/etc/default/locale` normally links there. `timedatectl` sets
+`Europe/Stockholm` and enables the existing NTP provider. A missing provider
+is reported. Synchronising with a time source can take longer.
+
+Only `workstation` manages GNOME. It sets the current account's language and
+formats through AccountsService and checks GNOME regional formats, a 24-hour
+clock, Monday week start and automatic time zone detection (off). The dedicated
+`/usr/share/glib-2.0/schemas/99_dotfiles-locale.gschema.override` supplies
+unlocked defaults for new accounts and GDM where the greeter uses those keys.
+Existing per-user settings and site policy can take precedence. Only the
+invoking user's conflicting GNOME keys are changed. Keyboard layouts, input
+methods and home directories are left alone.
+
+Over SSH the workstation command can use an existing user D-Bus socket. If
+the bus or account service is unavailable, check the reported omissions
+and repeat apply from your GNOME session. On `server`, the command also
+reports possible locale forwarding from readable `AcceptEnv` directives in
+`sshd_config` and standard drop-ins. This is advisory since connection-specific
+rules and client settings determine what gets forwarded. SSH files are never
+edited. Both `server` and `base` skip all desktop work.
+
+Sign out and back in when convenient to load the new environment. The command
+does not log anyone out or restart the desktop. Inherited shell differences
+are reported separately and never trigger writes. After a fresh login, check
+`locale`, `timedatectl status` and, on GNOME, `gsettings get org.gnome.system.locale region`.
+If the shell still differs, check SSH forwarding and per-user login overrides.
+
 Codex CLI updates
 -----------------
 
