@@ -211,3 +211,13 @@ if ! $shell_only; then configure_git; fi
 if [[ -e "$HOME/.bash_profile" || -e "$HOME/.bash_login" ]]; then
     echo 'A Bash login file overrides ~/.profile; ensure it sources ~/.profile.' >&2
 fi
+
+# dotfiles update runs this installer from the newly pulled checkout.
+if ! $dry_run; then
+    repo=$dir
+    source "$repo/lib/packages.bash"
+    profile=$(packages profile)
+    if [[ $profile == workstation ]]; then
+        python3 -IB "$repo/lib/desktop_settings.py"
+    fi
+fi

@@ -156,6 +156,19 @@ The choice is stored in `$XDG_CONFIG_HOME/dotfiles/packages.conf` (normally
 versioned lists in `packages/` to change the desired software.
 The comparison reads the local package databases and does not install software.
 
+GNOME window borders
+-------------------
+
+`dotfiles update` and `makesymlinks.sh` (including `--shell-only`) also
+configure P7 Borders on the `workstation` profile
+with GNOME Shell 45–50. It installs version 58 from GNOME Extensions if
+missing, checks the download against a pinned SHA-256 checksum, and enables
+3-pixel borders (blue `#2b6cb0` for the active window and gray `#777777` for
+other windows). The current theme and other extensions are preserved.
+Existing compatible installations are reused. The update needs a user D-Bus
+session; if unavailable, rerun it from GNOME. Sign out and back in after a
+fresh installation if needed. Base and server profiles skip this step.
+
 Locale and regional settings on Ubuntu 26.04 LTS
 --------------------------------------------------
 

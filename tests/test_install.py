@@ -162,6 +162,18 @@ esac''',
         self.run_cmd(prefix + ['push'])
         self.assertIn(self.new + ' -> ' + self.old, self.run_cmd([command, 'update']).stdout)
 
+    def test_update_configures_desktop_only_on_workstation(self):
+        helper = self.repo / 'lib/desktop_settings.py'
+        helper.write_text("print('Desktop reconciliation invoked')\n")
+        self.init_dotfiles_git()
+        self.install()
+        cli = str(self.home / '.local/bin/dotfiles')
+        for profile in ('base', 'server', 'workstation', 'workstation'):
+            self.run_cmd([cli, 'packages', 'profile', profile])
+            output = self.run_cmd([cli, 'update']).stdout
+            self.assertEqual('Desktop reconciliation invoked' in output,
+                             profile == 'workstation')
+
     def test_upgrade_preserves_custom_and_profile_backup(self):
         manifest = self.repo / 'bash-it.enabled'
         pin = self.repo / 'bash-it.version'
