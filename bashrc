@@ -194,6 +194,19 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
     fi
 fi
 
+# Ptyxis appends the local foreground process to the remote OSC title. For
+# plain interactive logins, keep Bash as the foreground process group leader.
+if [[ -n ${PTYXIS_VERSION:-} && -z ${SSH_CONNECTION:-${SSH_TTY:-}} && $(type -t ssh) == file ]]; then
+    function ssh {
+        if [[ $# == 1 && $1 != -* && -t 0 && -t 1 && $- == *m* ]]; then
+            # The explicit exit keeps Bash from replacing itself with ssh.
+            (command ssh "$@"; exit $?)
+        else
+            command ssh "$@"
+        fi
+    }
+fi
+
 # Use fzf's own Bash history picker, including the scripts shipped by older Ubuntu packages.
 if command -v fzf >/dev/null && ! declare -F __fzf_history__ >/dev/null; then
     if [[ -r /usr/share/doc/fzf/examples/key-bindings.bash ]]; then

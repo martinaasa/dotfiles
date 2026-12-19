@@ -373,6 +373,35 @@ esac''',
         else:
             self.assertIn(r'"\C-r": reverse-search-history', result.stdout)
 
+    def test_ptyxis_ssh_foreground_process(self):
+        self.install()
+        # Ptyxis reads the command line of the terminal's foreground group leader.
+        ssh = self.home / '.local/bin/ssh'
+        ssh.write_text('''#!/usr/bin/env python3
+import os, sys
+leader = os.tcgetpgrp(0)
+assert leader == os.getpgrp()
+print("leader:", "ssh" if leader == os.getpid() else "shell", sys.argv[1:])
+sys.exit(42)
+''')
+        ssh.chmod(0o700)
+        commands = ['ssh martin-nuc', 'echo status=$?', 'ssh -V', 'ssh martin-nuc "echo hello"',
+                    'command ssh martin-nuc', 'exit 0']
+        for extra, leader in [({}, 'ssh'), ({'PTYXIS_VERSION': '50.1'}, 'shell'),
+                              ({'PTYXIS_VERSION': '50.1', 'SSH_TTY': '/dev/pts/1'}, 'ssh')]:
+            with self.subTest(extra=extra):
+                result = subprocess.run(['script', '-qefc', 'bash --noprofile -i', '/dev/null'],
+                                        cwd=self.home, input='\n'.join(commands) + '\n', text=True,
+                                        env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm',
+                                                 HISTFILE=os.devnull, **extra),
+                                        capture_output=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('status=42', result.stdout)
+                self.assertEqual(re.findall(r'leader: (.*)', result.stdout), [
+                    f"{leader} ['martin-nuc']", "ssh ['-V']", "ssh ['martin-nuc', 'echo hello']",
+                    "ssh ['martin-nuc']",
+                ])
+
     @unittest.skipUnless((ROOT / 'bash-it/.git').exists(), 'requires a local Bash-it checkout')
     def test_ssh_tab_title_with_systemd_prompt_hook(self):
         self.use_clone_source(ROOT / 'bash-it')

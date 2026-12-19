@@ -50,6 +50,12 @@ runs, its name replaces the directory, for example `microserver: sleep`.
 Arguments are omitted. Run `dotfiles update` on the remote host and reconnect
 to pick up the change.
 
+In a new local Ptyxis tab, `ssh host` keeps Bash as the foreground process
+group leader so Ptyxis leaves the remote title alone. This can suppress the
+SSH color and the warning when closing a connected tab. Use `command ssh host`
+to restore Ptyxis's usual SSH indicators and command suffix for one connection.
+SSH calls with options or a remote command already use that behavior.
+
 Type a prefix such as `ssh ` and use the up and down arrows to search matching
 commands in this shell's history. With Ubuntu's `fzf` package installed,
 the shell loads its Bash key bindings. Ctrl-R opens a filterable history list
