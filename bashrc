@@ -74,7 +74,48 @@ export SCM_CHECK=true
 
 # Load Bash It when installed.
 if [ -r "$BASH_IT/bash_it.sh" ]; then
+    # Bash-it wraps only PROMPT_COMMAND[0]. Later hooks would consume the
+    # preexec event meant for the next command typed over SSH.
+    if [[ -n ${SSH_CONNECTION:-${SSH_TTY:-}} ]]; then
+        for _dotfiles_index in "${!PROMPT_COMMAND[@]}"; do
+            case ${PROMPT_COMMAND[_dotfiles_index]} in
+                __systemd_osc_context_precmdline|__vte_prompt_command|__vte_precmd|__vte_osc7)
+                    precmd_functions+=("${PROMPT_COMMAND[_dotfiles_index]}")
+                    unset 'PROMPT_COMMAND[_dotfiles_index]'
+                    ;;
+            esac
+        done
+        unset _dotfiles_index
+    fi
+
     . "$BASH_IT/bash_it.sh"
+    if [[ -n ${SSH_CONNECTION:-${SSH_TTY:-}} ]] && declare -F preexec_xterm_title >/dev/null; then
+        _dotfiles_ssh_title() {
+            local host=${SHORT_HOSTNAME:-${HOSTNAME%%.*}}
+            printf '\033]0;%s: %s\007' "${host//[[:cntrl:]]/}" "${1//[[:cntrl:]]/}"
+        }
+        precmd_xterm_title() {
+            local dir=$PWD
+            if [[ $dir == "$HOME" || $dir == "$HOME/"* ]]; then
+                dir="~${dir#"$HOME"}"
+            fi
+            _dotfiles_ssh_title "$dir"
+        }
+        preexec_xterm_title() {
+            # Skip simple assignments and wrappers without evaluating shell input.
+            local line=$BASH_COMMAND cmd
+            local prefix='^([[:alnum:]_]+=[[:alnum:]_./:+-]*|sudo|command|env)[[:space:]]+'
+            while [[ $line =~ $prefix ]]; do
+                local rest=${line#"${BASH_REMATCH[0]}"}
+                [[ $rest != -* ]] || break
+                line=$rest
+            done
+            cmd=${line%%[[:space:]]*}
+            [[ $cmd != *=* ]] || return 0
+            _dotfiles_ssh_title "${cmd##*/}"
+        }
+    fi
+
     if [[ $BASH_IT_THEME == bobby ]] && declare -F safe_append_preexec >/dev/null; then
         _dotfiles_bobby_detect_laptop() {
             local sys=$1 chassis=

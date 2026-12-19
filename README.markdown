@@ -44,6 +44,12 @@ switch as a fallback when the chassis type is unknown. The clock comes first
 on desktops and whenever a laptop's battery level is unavailable. The hostname
 is purple in a local terminal and bold yellow in an SSH session.
 
+Over SSH, the Bash-it xterm plugin shows the remote host and current directory
+in the terminal tab, for example `microserver: ~/projects`. While a command
+runs, its name replaces the directory, for example `microserver: sleep`.
+Arguments are omitted. Run `dotfiles update` on the remote host and reconnect
+to pick up the change.
+
 Type a prefix such as `ssh ` and use the up and down arrows to search matching
 commands in this shell's history. With Ubuntu's `fzf` package installed,
 the shell loads its Bash key bindings. Ctrl-R opens a filterable history list
