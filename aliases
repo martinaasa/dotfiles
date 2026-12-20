@@ -55,4 +55,7 @@ function _set_neofetch_aliases()
 _set_pkg_aliases
 _set_neofetch_aliases
 
-# other
+# Reserve gh for GitHub CLI, even if it is installed after Bash starts.
+if [[ ${BASH_ALIASES[gh]-} == ghm ]]; then
+    unalias gh
+fi

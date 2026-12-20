@@ -341,7 +341,8 @@ esac''',
         (self.home / '.profile.local').write_text('login_loads=$((${login_loads:-0} + 1))\n')
         (self.home / '.bashrc.local').write_text('shell_loads=$((${shell_loads:-0} + 1))\n')
         command = (
-            '. "$HOME/.profile" && bash-it reload && '
+            '. "$HOME/.profile" && alias gh=ghm && bash-it reload && '
+            '! alias gh 2>/dev/null && alias ghm && '
             '[[ $login_loads == 1 && $shell_loads == 2 && $BASH_IT_THEME == bobby ]] && '
             'declare -F __bobby_clock _set_pkg_aliases _bash-it-component-completion-callback-on-init-aliases && '
             '! declare -F nvm && '
