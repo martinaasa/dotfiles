@@ -34,6 +34,10 @@ Both login shells and interactive Bash load it; ordinary scripts inherit PATH.
 An already duplicated inherited PATH is not rewritten; use a fresh login after
 migrating. Bash-it is loaded only when its entrypoint is readable.
 
+Interactive Bash loads Bash-it’s NVM plugin and tab completion when
+`~/.nvm/nvm.sh` exists. Install NVM separately. For a different location,
+set `NVM_DIR` in `~/.bashrc.local`.
+
 The `bobby` prompt shows failed commands' exit codes and durations over five
 seconds on the first line before the hostname. Times appear as `7s`, `1m 1s` or
 `1h 2m 3s`. Bobby skips exit code 127 because Bash already reports missing

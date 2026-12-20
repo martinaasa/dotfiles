@@ -89,6 +89,13 @@ if [ -r "$BASH_IT/bash_it.sh" ]; then
     fi
 
     . "$BASH_IT/bash_it.sh"
+
+    # Enabling the plugin globally prints installation advice on hosts without NVM.
+    if [[ -s ${NVM_DIR:-$HOME/.nvm}/nvm.sh ]]; then
+        . "$BASH_IT/plugins/available/nvm.plugin.bash"
+        . "$BASH_IT/completion/available/nvm.completion.bash"
+    fi
+
     if [[ -n ${SSH_CONNECTION:-${SSH_TTY:-}} ]] && declare -F preexec_xterm_title >/dev/null; then
         _dotfiles_ssh_title() {
             local host=${SHORT_HOSTNAME:-${HOSTNAME%%.*}} marker=

@@ -344,6 +344,11 @@ esac''',
             '. "$HOME/.profile" && bash-it reload && '
             '[[ $login_loads == 1 && $shell_loads == 2 && $BASH_IT_THEME == bobby ]] && '
             'declare -F __bobby_clock _set_pkg_aliases _bash-it-component-completion-callback-on-init-aliases && '
+            '! declare -F nvm && '
+            'mkdir "$HOME/.nvm" && '
+            'echo "nvm() { echo ok; }" > "$HOME/.nvm/nvm.sh" && '
+            'echo "complete -W use nvm" > "$HOME/.nvm/bash_completion" && '
+            'bash-it reload && [[ $NVM_DIR == "$HOME/.nvm" && $(nvm) == ok ]] && complete -p nvm && '
             'alias g && complete -p bash-it')
         result = subprocess.run(['bash', '--noprofile', '--norc', '-ic', command], cwd=self.home,
                                 env=dict(HOME=str(self.home), PATH=os.defpath, TERM='xterm', HISTFILE=os.devnull),
